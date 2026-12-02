@@ -12,9 +12,11 @@ import uuid
 
 from . import analysis, examples, kicad
 from .design import DesignError, validate
+from .hoard_link.atomic import write_text_atomic
 from .parts import MCUS, REGULATORS
 
 VERSION = "0.1.0"
+MAX_NETLIST_CHARS = 5_000_000
 
 
 def data_dir() -> pathlib.Path:
@@ -34,9 +36,7 @@ def _save(kind, design, out):
     rec = {"id": rid, "kind": kind, "name": design.get("name"), "created": stamp.isoformat(timespec="seconds"),
            "version": VERSION, "design": design, "output": out}
     target = data_dir() / "records" / f"{rid}.json"
-    pending = target.with_suffix(".tmp")
-    pending.write_text(json.dumps(rec, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
-    os.replace(pending, target)
+    write_text_atomic(target, json.dumps(rec, ensure_ascii=False, indent=1, default=str))
     return rid
 
 
@@ -145,6 +145,10 @@ def enclosure(design: dict, wall: float = 2.0, clearance: float = 1.5, cable_hol
 
 
 def import_kicad(text: str, name: str = "KiCad netlist", supplies=None):
+    if len(text) > MAX_NETLIST_CHARS:
+        return {"status": "invalid", "code": "netlist-too-large",
+                "error": f"netlist must contain at most {MAX_NETLIST_CHARS:,} characters", "questions": []}
+
     def go():
         out = kicad.to_design(text, name, supplies)
         out["status"] = "needs-input" if out["questions"] else "imported"

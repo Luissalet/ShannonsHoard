@@ -343,7 +343,8 @@ def sensor_chain(d, samples=2000, seed=7) -> dict:
         if ref_net:
             vref = float(solve(d, nominal_params(d), [25.0])[ref_net][0])
     lo, hi = s["range"]
-    temps = np.arange(lo, hi + 1e-9, s["step"])
+    temps = np.arange(lo, hi, s["step"], dtype=float)
+    temps = np.append(temps[temps < hi], hi)
     nom = nominal_params(d)
     v_nom = solve(d, nom, temps)[net]
     code_nom = np.clip(np.round(v_nom / vref * full), 0, full)
@@ -352,8 +353,7 @@ def sensor_chain(d, samples=2000, seed=7) -> dict:
     # Nominal inverse used by the firmware: continuous code -> temperature.
     inv_x, inv_y = ideal_code[order], temps[order]
     monotonic = bool(np.all(np.diff(ideal_code) > 0) or np.all(np.diff(ideal_code) < 0))
-    slope = np.gradient(ideal_code, temps)
-    resolution = np.where(np.abs(slope) > 1e-12, 1.0 / np.abs(slope), np.inf)
+    slope = np.abs(np.gradient(ideal_code, temps))
     # Monte Carlo: uniform within each tolerance band, the reference included.
     tol = tolerances(d)
     rng = np.random.default_rng(seed)
@@ -397,14 +397,16 @@ def sensor_chain(d, samples=2000, seed=7) -> dict:
     p997 = np.percentile(np.abs(err), 99.7, axis=0)
     rows = []
     for i, t in enumerate(temps):
-        row = {"value": float(t), "volts": float(v_nom[i]), "code": int(code_nom[i]),
-               "resolution": float(resolution[i]), "code_min": int(codes[:, i].min()), "code_max": int(codes[:, i].max()),
+        code = int(code_nom[i])
+        resolution = 1.0 / float(slope[i]) if 0 < code < full and slope[i] > 1e-12 else None
+        row = {"value": float(t), "volts": float(v_nom[i]), "code": code,
+               "resolution": resolution, "code_min": int(codes[:, i].min()), "code_max": int(codes[:, i].max()),
                "error_p997": float(p997[i]), "error_max_mc": float(np.abs(err[:, i]).max())}
         if worst is not None:
             row["error_worst_case"] = float(worst[i])
         if acc is not None:
             budget = row.get("error_worst_case", row["error_max_mc"])
-            row["meets_accuracy"] = bool(budget + row["resolution"] / 2 <= acc)
+            row["meets_accuracy"] = resolution is not None and budget + resolution / 2 <= acc
         rows.append(row)
     saturated = [r["value"] for r in rows if r["code"] in (0, full)]
     out = {"net": net, "adc_bits": bits, "adc_ref": vref, "monotonic": monotonic, "rows": rows,

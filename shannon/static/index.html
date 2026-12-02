@@ -171,13 +171,24 @@ function chart(rows, acc, unit) {
     const pad = { l: 46, r: 12, t: 12, b: 28 };
     const xs = rows.map((r) => r.value), x0 = Math.min(...xs), x1 = Math.max(...xs);
     const series = [['error_worst_case', getComputedStyle(document.documentElement).getPropertyValue('--hoard-danger')], ['error_p997', getComputedStyle(document.documentElement).getPropertyValue('--hoard-accent')], ['resolution', getComputedStyle(document.documentElement).getPropertyValue('--hoard-text-dim')]];
-    const ymax = Math.max(acc || 0, ...rows.map((r) => Math.max(r.error_worst_case ?? 0, r.error_p997, r.resolution))) * 1.1;
+    const ymax = Math.max(acc || 0, ...rows.map((r) => Math.max(r.error_worst_case ?? 0, r.error_p997, r.resolution ?? 0))) * 1.1 || 1;
     const X = (v) => pad.l + (v - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = (v) => H - pad.b - v / ymax * (H - pad.t - pad.b);
     g.strokeStyle = 'rgba(255,255,255,.12)'; g.fillStyle = getComputedStyle(document.body).color; g.font = '11px ' + getComputedStyle(document.body).fontFamily;
     for (let i = 0; i <= 4; i++) { const v = ymax * i / 4; g.beginPath(); g.moveTo(pad.l, Y(v)); g.lineTo(W - pad.r, Y(v)); g.stroke(); g.fillText(v.toFixed(2), 4, Y(v) + 4); }
     for (let i = 0; i <= 5; i++) { const v = x0 + (x1 - x0) * i / 5; g.fillText(v.toFixed(0) + ' ' + unit, X(v) - 12, H - 8); }
     if (acc) { g.setLineDash([5, 4]); g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--hoard-success'); g.beginPath(); g.moveTo(pad.l, Y(acc)); g.lineTo(W - pad.r, Y(acc)); g.stroke(); g.setLineDash([]); }
-    for (const [k, col] of series) { g.strokeStyle = col; g.lineWidth = 2; g.beginPath(); rows.forEach((r, i) => { const v = r[k] ?? 0; i ? g.lineTo(X(r.value), Y(v)) : g.moveTo(X(r.value), Y(v)); }); g.stroke(); }
+    for (const [k, col] of series) {
+      g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+      let drawing = false;
+      for (const r of rows) {
+        const v = r[k];
+        if (v == null) { drawing = false; continue; }
+        if (drawing) g.lineTo(X(r.value), Y(v));
+        else g.moveTo(X(r.value), Y(v));
+        drawing = true;
+      }
+      g.stroke();
+    }
   });
   return cv;
 }
@@ -195,7 +206,7 @@ $('#btn-sensor').addEventListener('click', () => run('Sensor study', async () =>
       <div class="stat"><b>${r.firmware_table.points} pts · ${fmt(r.firmware_table.round_trip_max_error)}${u}</b><span>firmware table, round-trip error</span></div></div>
     <h3>Error across the range</h3><div id="chart"></div>
     <div class="legend"><span><i style="background:var(--hoard-danger)"></i>worst case</span><span><i style="background:var(--hoard-accent)"></i>99.7 % of ${r.samples} boards</span><span><i style="background:var(--hoard-text-dim)"></i>resolution per LSB</span>${a ? '<span><i style="background:var(--hoard-success)"></i>accuracy target</span>' : ''}</div>
-    ${r.saturated_at.length ? `<p class="bad">ADC saturates at ${r.saturated_at.map(fmt).join(', ')}${u}</p>` : ''}
+    ${r.saturated_at.length ? `<p class="bad">ADC saturates at ${r.saturated_at.map((value) => fmt(value)).join(', ')}${u}</p>` : ''}
     <h3>Physical test: acceptance bands</h3>
     <table><tr><th>${esc(r.variable)}</th><th>how</th><th>expected code</th><th>accept</th><th>readings (codes, comma-separated)</th></tr>
     ${r.test_plan.points.map((p, i) => `<tr><td>${fmt(p.value)}${u}</td><td>${esc(p.how)}</td><td>${p.expected_code}</td><td>${p.accept_min}–${p.accept_max}</td><td><input data-reading="${i}" placeholder="e.g. 3150, 3152"></td></tr>`).join('')}</table>

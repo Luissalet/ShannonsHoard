@@ -68,7 +68,9 @@ def shannon_import_kicad(netlist_path: str | None = None, netlist: str | None = 
         p = pathlib.Path(netlist_path)
         if p.suffix.lower() != ".net" or not p.is_file():
             return {"status": "invalid", "error": f"{netlist_path} is not an existing .net file", "questions": []}
-        return service.import_kicad(p.read_text(encoding="utf-8", errors="replace"), p.stem, supplies)
+        with p.open(encoding="utf-8", errors="replace") as source:
+            text = source.read(service.MAX_NETLIST_CHARS + 1)
+        return service.import_kicad(text, p.stem, supplies)
     return service.import_kicad(netlist, "KiCad netlist", supplies)
 
 

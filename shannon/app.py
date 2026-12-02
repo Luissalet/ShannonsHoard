@@ -40,7 +40,7 @@ class EnclosureIn(DesignIn):
 
 
 class KicadIn(BaseModel):
-    netlist: str = Field(..., max_length=5_000_000)
+    netlist: str = Field(json_schema_extra={"maxLength": service.MAX_NETLIST_CHARS})
     name: str = "KiCad netlist"
     supplies: list[dict[str, Any]] | None = None
 
@@ -107,7 +107,11 @@ def enclosure(body: EnclosureIn):
 
 @app.post("/api/import/kicad")
 def import_kicad(body: KicadIn):
-    return service.import_kicad(body.netlist, body.name, body.supplies)
+    result = service.import_kicad(body.netlist, body.name, body.supplies)
+    if result["status"] == "invalid":
+        status = 413 if result.get("code") == "netlist-too-large" else 422
+        raise HTTPException(status, result)
+    return result
 
 
 @app.get("/api/records")
