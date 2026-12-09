@@ -18,6 +18,8 @@ Correcciones1983 y familia1988 integradas conecosystem1936, sin revisión aproba
 
 La falta de masa de una placa impide afirmar que el diseño está limpio; no se inventa su punto de operación. Tensiones de pin/alimentación referidas a la masa de la placa. Presupuesto de reguladores externos y de placa propagado desde las cargas, independiente del orden de componentes; ciclos de alimentación explícitos. Registros únicos y publicación atómica incluso con mediciones distintas en el mismo segundo, sin dejar de leer IDs anteriores.
 
+Cada registro guardado tiene la dirección `hoard://shannon/record/<id>`; `x-family.open` la abre en `/?record=<id>` (pestaña Records con ese registro y su diseño en el editor). Pruebas: `tests/test_open_uri.py`.
+
 ## No puede (todavía)
 - Transitorios, filtros, ruido, autocalentamiento, no linealidad real del ADC del ESP32.
 - Más placas, sensores activos (I2C/SPI), motores o actuadores.

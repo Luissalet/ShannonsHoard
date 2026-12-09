@@ -69,6 +69,8 @@ El modelo solo analiza continua y omite transitorios, filtrado, ruido, autocalen
 
 El panel usa `GET /api/copilot/info`, `GET /api/copilot/panel.js`, `GET /api/copilot/launcher.js` y `POST /api/copilot/proxy`. La URL de Faustus se puede configurar con `SHANNON_FAUSTUS_URL` o con la variable compartida `HOARD_FAUSTUS_URL`. El panel admite `HOARD_FAUSTUS_TOKEN` para autenticarse con Faustus.
 
+**Abrir por dirección.** Cada registro guardado tiene la dirección `hoard://shannon/record/<id>`. El bloque `x-family.open` del manifiesto la traduce a `/?record=<id>`, de modo que el Hub y las demás apps abren ese registro: la página lo muestra en la pestaña Records y carga su diseño en el editor. Los identificadores de la pestaña Records enlazan a esa misma dirección, y un identificador desconocido se indica como tal. La app no consulta nada sobre un registro en la memoria de la familia.
+
 MCP (stdio, `python -m shannon.mcp_server`) no arranca ninguna aplicación HTTP.
 
 | Grupo | Herramientas |

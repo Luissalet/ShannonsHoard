@@ -69,6 +69,8 @@ DC only: no transients, filtering, noise, self-heating of the thermistor or ADC 
 
 The panel uses `GET /api/copilot/info`, `GET /api/copilot/panel.js`, `GET /api/copilot/launcher.js` and `POST /api/copilot/proxy`. The Faustus URL can be set with `SHANNON_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL`. The panel relay accepts `HOARD_FAUSTUS_TOKEN` for Faustus authentication.
 
+**Open by address.** A saved record has the address `hoard://shannon/record/<id>`. The manifest's `x-family.open` maps it to `/?record=<id>`, so the Hub and the other apps open that record: the page shows it in the Records tab and loads its design in the editor. Record ids in the Records tab link to the same address, and an unknown id says so. The app asks the family memory nothing about a record.
+
 MCP (stdio, `python -m shannon.mcp_server`) starts no HTTP application.
 
 | Group | Tools |
