@@ -18,8 +18,10 @@ RECORD = "20260102-030405-check-0a1b2c3d-00112233445566778899aabbccddeeff"
 CASES = [
     (f"hoard://shannon/record/{RECORD}", f"/?record={RECORD}"),
     ("hoard://shannon/record/a%20b", "/?record=a%20b"),
+    ("hoard://shannon/example/machine_sensor", "/?example=machine_sensor"),
+    ("hoard://shannon/example/machine_sensor%3Awrong_pin", "/?example=machine_sensor%3Awrong_pin"),
 ]
-NOT_LINKED = ["hoard://shannon/example/first"]
+NOT_LINKED = ["hoard://shannon/board/first"]
 
 RESOLVER = r'''
 import json, sys
@@ -54,9 +56,12 @@ def _hub_resolve(tmp_path: Path, cases: list) -> dict:
 
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     declared = _manifest()["x-family"]["open"]
-    assert declared == [{"uri": "hoard://shannon/record/{id}", "path": "/?record={id}"}]
+    assert declared == [
+        {"uri": "hoard://shannon/record/{id}", "path": "/?record={id}"},
+        {"uri": "hoard://shannon/example/{id}", "path": "/?example={id}"},
+    ]
     answer = _hub_resolve(tmp_path, [])
-    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 1
+    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 2
 
 
 def test_a_record_uri_opens_its_page(tmp_path):
@@ -79,15 +84,26 @@ def test_the_page_opens_the_record_named_in_its_address(tmp_path, monkeypatch):
         saved = client.post("/api/check", json={"design": design})
         assert saved.status_code == 200, saved.text
         record_id = saved.json()["record_id"]
-        # The address the pattern builds is the home page with the record in its query: the page reads it and asks for the record.
-        page = client.get("/", params={"record": record_id})
-        assert page.status_code == 200
-        assert "new URLSearchParams(location.search).get('record')" in page.text
-        assert "openRecord(linkedRecord)" in page.text
-        assert "api('/api/records/' + encodeURIComponent(id))" in page.text
-        assert "const recordHref = (id) => '/?record=' + encodeURIComponent(id);" in page.text
+        assert saved.json()["record_uri"] == f"hoard://shannon/record/{record_id}"
+        assert client.get("/", params={"record": record_id}).status_code == 200
         stored = client.get(f"/api/records/{record_id}")
         assert stored.status_code == 200 and stored.json()["id"] == record_id
         assert stored.json()["design"] == design
-        assert [r["id"] for r in client.get("/api/records").json()] == [record_id]
+        assert stored.json()["uri"] == saved.json()["record_uri"]
+        records = client.get("/api/records").json()
+        assert [(r["id"], r["uri"]) for r in records] == [(record_id, stored.json()["uri"])]
         assert client.get("/api/records/nope-nope").status_code == 404
+
+
+def test_all_example_addresses_resolve_to_the_example_listed(tmp_path):
+    from shannon.app import app
+
+    with TestClient(app) as client:
+        listing = client.get("/api/examples").json()
+        assert len(listing) == 4
+        targets = _hub_resolve(tmp_path, [[item["uri"], None] for item in listing])["results"]
+        for item, target in zip(listing, targets, strict=True):
+            assert target["ok"] and target["exact"]
+            assert client.get(target["url"].removeprefix("http://app.test")).status_code == 200
+            assert client.get(f"/api/examples/{item['id']}").json()["name"]
+        assert client.get("/api/examples/machine_sensor:unavailable").status_code == 404

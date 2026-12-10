@@ -11,7 +11,7 @@ mcp = MCPServer("Shannon's Hoard")
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
 def shannon_examples(example_id: str | None = None) -> dict | list:
-    """List the worked designs (a machine temperature node and three broken variants) or return one."""
+    """List the worked designs (a machine temperature node and three broken variants) or return one. The list includes a family URI for each example."""
     return service.example(example_id) if example_id else service.example_list()
 
 
@@ -74,9 +74,9 @@ def shannon_import_kicad(netlist_path: str | None = None, netlist: str | None = 
     return service.import_kicad(netlist, "KiCad netlist", supplies)
 
 
-@mcp.tool()
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
 def shannon_records(record_id: str | None = None, limit: int = 50) -> dict | list:
-    """List saved checks and studies, or read one with the exact design it used."""
+    """List saved checks and studies, or read one with the exact design it used. Includes family URIs."""
     if record_id:
         try:
             return service.record(record_id)

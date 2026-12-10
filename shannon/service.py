@@ -20,13 +20,15 @@ MAX_NETLIST_CHARS = 5_000_000
 
 
 def data_dir() -> pathlib.Path:
-    d = pathlib.Path(os.environ.get("SHANNON_DATA") or pathlib.Path(__file__).resolve().parent.parent / "data")
-    (d / "records").mkdir(parents=True, exist_ok=True)
-    return d
+    return pathlib.Path(os.environ.get("SHANNON_DATA") or pathlib.Path(__file__).resolve().parent.parent / "data")
 
 
 def _public(d: dict) -> dict:
     return {k: v for k, v in d.items() if not k.startswith("_")}
+
+
+def record_uri(record_id: str) -> str:
+    return f"hoard://shannon/record/{record_id}"
 
 
 def _save(kind, design, out):
@@ -52,12 +54,12 @@ def parts():
 
 
 def example_list():
-    return examples.listing()
+    return [item | {"uri": f"hoard://shannon/example/{item['id']}"} for item in examples.listing()]
 
 
 def example(example_id: str):
     base, _, variant = example_id.partition(":")
-    if base != "machine_sensor":
+    if base != "machine_sensor" or (":" in example_id and not variant):
         raise KeyError(example_id)
     return examples.get(variant or None)
 
@@ -92,6 +94,7 @@ def check(design: dict, save: bool = True):
                "assumptions": assumptions(d)}
         if save:
             out["record_id"] = _save("check", design, out)
+            out["record_uri"] = record_uri(out["record_id"])
         return out
     return _guard(go)
 
@@ -108,6 +111,7 @@ def sensor(design: dict, samples: int = 2000, seed: int = 7, save: bool = True):
         if save:
             out = {k: v for k, v in ch.items() if k != "rows"} | {"rows_kept": len(ch["rows"])}
             ch["record_id"] = _save("sensor", design, out)
+            ch["record_uri"] = record_uri(ch["record_id"])
         return ch
     return _guard(go)
 
@@ -131,6 +135,7 @@ def measurements(design: dict, readings: list[dict], noise_lsb: int = 4, save: b
         out["status"] = "evaluated"
         if save:
             out["record_id"] = _save("measurements", design, out | {"readings": readings})
+            out["record_uri"] = record_uri(out["record_id"])
         return out
     return _guard(go)
 
@@ -163,7 +168,9 @@ def records(limit: int = 100):
             rec = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        out.append({k: rec.get(k) for k in ("id", "kind", "name", "created")})
+        if not isinstance(rec, dict) or rec.get("id") != f.stem:
+            continue
+        out.append({k: rec.get(k) for k in ("id", "kind", "name", "created")} | {"uri": record_uri(rec["id"])})
     return out
 
 
@@ -171,6 +178,15 @@ def record(record_id: str):
     if not re.fullmatch(r"[0-9A-Za-z_-]{1,80}", record_id or ""):
         raise KeyError(record_id)
     f = data_dir() / "records" / f"{record_id}.json"
-    if not f.exists():
-        raise KeyError(record_id)
-    return json.loads(f.read_text(encoding="utf-8"))
+    try:
+        rec = json.loads(f.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise KeyError(record_id) from None
+    if not isinstance(rec, dict) or rec.get("id") != record_id:
+        raise ValueError("invalid record")
+    return rec | {"uri": record_uri(record_id), "private": private_record(rec)}
+
+
+def private_record(rec: dict) -> bool:
+    design = rec.get("design")
+    return rec.get("private") is True or (isinstance(design, dict) and design.get("private") is True)

@@ -104,17 +104,28 @@ def test_sensor_chain_tolerance_and_accuracy():
     assert ch2["accuracy"]["met_from"] <= ch["accuracy"]["met_from"] and ch2["accuracy"]["met_to"] >= ch["accuracy"]["met_to"]
 
 
+def run_c_test(tmp_path):
+    msvc = shutil.which("cl")
+    cc = shutil.which("gcc") or shutil.which("cc") or shutil.which("clang")
+    if msvc:
+        command = [msvc, "/nologo", "/std:c11", "/W4", "/WX", "t.c", "/Fe:t.exe"]
+    elif cc:
+        command = [cc, "-std=c99", "-Wall", "-Werror", "t.c", "-o", "t.exe", "-lm"]
+    else:
+        pytest.skip("no C compiler in PATH")
+    subprocess.run(command, cwd=tmp_path, check=True, timeout=60)
+    return subprocess.run(
+        [str(tmp_path / "t.exe")], capture_output=True, text=True, check=True, timeout=15,
+    ).stdout.split()
+
+
 def test_firmware_header_round_trip_and_compiles(tmp_path):
     ch = analysis.sensor_chain(validate(examples.get()))
     assert ch["firmware_table"]["round_trip_max_error"] < 1.0
-    gcc = shutil.which("gcc") or shutil.which("cc")
-    if not gcc:
-        pytest.skip("no C compiler")
     (tmp_path / "t.h").write_text(ch["firmware_table"]["header"])
     (tmp_path / "t.c").write_text('#include <stdio.h>\n#include "t.h"\nint main(void){printf("%.1f %.1f",'
                                   'machine_temperature_node_temperature_from_code(3156),machine_temperature_node_temperature_from_code(2047));return 0;}\n')
-    subprocess.run([gcc, "-std=c99", "-Wall", "-Werror", "t.c", "-o", "t"], cwd=tmp_path, check=True)
-    out = subprocess.run([str(tmp_path / "t")], capture_output=True, text=True, check=True).stdout.split()
+    out = run_c_test(tmp_path)
     assert abs(float(out[0]) - 0) < 0.5 and abs(float(out[1]) - 25) < 0.5
 
 
@@ -300,15 +311,11 @@ def test_header_with_leading_digit_name_compiles_and_flags_rails(tmp_path):
     d = examples.get()
     d["name"] = "2nd floor node"
     ch = analysis.sensor_chain(validate(d), 200)
-    gcc = shutil.which("gcc") or shutil.which("cc")
-    if not gcc:
-        pytest.skip("no C compiler")
     (tmp_path / "t.h").write_text(ch["firmware_table"]["header"])
     (tmp_path / "t.c").write_text('#include <stdio.h>\n#include "t.h"\nint main(void){printf("%d %d %.1f",'
                                   'isnan(s_2ND_FLOOR_NODE_TEMPERATURE_from_code(0)) ? 1 : 0, isnan(s_2nd_floor_node_temperature_from_code(4095)) ? 1 : 0,'
                                   's_2nd_floor_node_temperature_from_code(2047));return 0;}\n'.replace("s_2ND_FLOOR_NODE_TEMPERATURE_from_code", "s_2nd_floor_node_temperature_from_code"))
-    subprocess.run([gcc, "-std=c99", "-Wall", "-Werror", "t.c", "-o", "t", "-lm"], cwd=tmp_path, check=True)
-    out = subprocess.run([str(tmp_path / "t")], capture_output=True, text=True, check=True).stdout.split()
+    out = run_c_test(tmp_path)
     assert out[0] == "1" and out[1] == "1" and abs(float(out[2]) - 25) < 0.5
 
 

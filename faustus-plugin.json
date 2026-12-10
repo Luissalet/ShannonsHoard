@@ -51,6 +51,10 @@
       {
         "uri": "hoard://shannon/record/{id}",
         "path": "/?record={id}"
+      },
+      {
+        "uri": "hoard://shannon/example/{id}",
+        "path": "/?example={id}"
       }
     ],
     "isolated_instance": {
@@ -67,9 +71,6 @@
   },
   "skills": {"slugs": ["electronics-wiring-check", "spec-driven-development", "verification-loop"], "limit": 3},
   "x-knowledge": {
-    "writes": [],
-    "events": [
-      "shannon.report.completed"
-    ]
+    "writes": []
   }
 }
