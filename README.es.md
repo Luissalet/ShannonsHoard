@@ -67,6 +67,8 @@ El modelo solo analiza continua y omite transitorios, filtrado, ruido, autocalen
 
 `faustus-plugin.json` registra la app como plugin de Faustus. El Hub arranca la aplicación web de forma explícita, en un puerto que se adapta si el predeterminado está ocupado. El panel envía el borrador actual del circuito (incluido JSON incompleto) y la entrada exacta y el resumen del resultado de la última petición POST con respuesta JSON. La descarga de la cabecera de firmware usa una respuesta de texto. La conversación, el modelo y las herramientas se quedan en Faustus.
 
+El bloque `x-knowledge` del manifiesto dice a la memoria central de la familia qué sabe esta app: no escribe ningún tipo; no emite eventos. Ver docs/KNOWLEDGE.md del Hub.
+
 El panel usa `GET /api/copilot/info`, `GET /api/copilot/panel.js`, `GET /api/copilot/launcher.js` y `POST /api/copilot/proxy`. La URL de Faustus se puede configurar con `SHANNON_FAUSTUS_URL` o con la variable compartida `HOARD_FAUSTUS_URL`. El panel admite `HOARD_FAUSTUS_TOKEN` para autenticarse con Faustus.
 
 **Abrir por dirección.** Los registros guardados y los ejemplos tienen direcciones de familia. Al abrirlos, el editor carga el diseño y enfoca el registro o ejemplo correspondiente. Los registros públicos con nombres distintivos pueden mostrar elementos relacionados de la memoria central.

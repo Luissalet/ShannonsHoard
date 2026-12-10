@@ -67,6 +67,8 @@ DC only: no transients, filtering, noise, self-heating of the thermistor or ADC 
 
 `faustus-plugin.json` registers the app as a Faustus plugin. The Hub starts the web application explicitly, on a port that adapts if the default is taken. The panel passes the current circuit draft (including incomplete JSON) and the most recent JSON POST's exact input and result summary. The firmware header download uses a text response. The conversation, model and tools stay in Faustus.
 
+The manifest's `x-knowledge` block tells the family's central memory what this app knows: it writes no kind; it emits no event. See the Hub's docs/KNOWLEDGE.md.
+
 The panel uses `GET /api/copilot/info`, `GET /api/copilot/panel.js`, `GET /api/copilot/launcher.js` and `POST /api/copilot/proxy`. The Faustus URL can be set with `SHANNON_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL`. The panel relay accepts `HOARD_FAUSTUS_TOKEN` for Faustus authentication.
 
 **Open by address.** Saved records and worked examples have family addresses. Opening one loads its design in the editor and focuses the corresponding record or example. Eligible public records can show related items from central memory using their saved names.
