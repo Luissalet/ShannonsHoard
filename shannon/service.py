@@ -2,8 +2,10 @@
 with the exact design they were computed from."""
 from __future__ import annotations
 
+import csv
 import datetime as dt
 import hashlib
+import io
 import json
 import os
 import pathlib
@@ -15,7 +17,7 @@ from .design import DesignError, validate
 from .hoard_link.atomic import write_text_atomic
 from .parts import MCUS, REGULATORS
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 MAX_NETLIST_CHARS = 5_000_000
 
 
@@ -31,7 +33,7 @@ def record_uri(record_id: str) -> str:
     return f"hoard://shannon/record/{record_id}"
 
 
-def _save(kind, design, out):
+def save_record(kind, design, out):
     stamp = dt.datetime.now(dt.timezone.utc)
     digest = hashlib.sha256(json.dumps(design, sort_keys=True, default=str).encode()).hexdigest()[:8]
     rid = f"{stamp:%Y%m%d-%H%M%S}-{kind}-{digest}-{uuid.uuid4().hex}"
@@ -93,7 +95,7 @@ def check(design: dict, save: bool = True):
                             "adc_resolution": fwrep["parsed"]["adc_resolution"]} if fwrep else None,
                "assumptions": assumptions(d)}
         if save:
-            out["record_id"] = _save("check", design, out)
+            out["record_id"] = save_record("check", design, out)
             out["record_uri"] = record_uri(out["record_id"])
         return out
     return _guard(go)
@@ -110,7 +112,7 @@ def sensor(design: dict, samples: int = 2000, seed: int = 7, save: bool = True):
         ch["assumptions"] = assumptions(d)
         if save:
             out = {k: v for k, v in ch.items() if k != "rows"} | {"rows_kept": len(ch["rows"])}
-            ch["record_id"] = _save("sensor", design, out)
+            ch["record_id"] = save_record("sensor", design, out)
             ch["record_uri"] = record_uri(ch["record_id"])
         return ch
     return _guard(go)
@@ -134,10 +136,61 @@ def measurements(design: dict, readings: list[dict], noise_lsb: int = 4, save: b
         out["plan"] = plan
         out["status"] = "evaluated"
         if save:
-            out["record_id"] = _save("measurements", design, out | {"readings": readings})
+            out["record_id"] = save_record("measurements", design, out | {"readings": readings})
             out["record_uri"] = record_uri(out["record_id"])
         return out
     return _guard(go)
+
+
+def measurement_template(design: dict, noise_lsb: int = 4):
+    """A CSV with the test points of the design and empty columns for the readings."""
+    def go():
+        d = validate(design)
+        plan = analysis.test_plan(d, analysis.sensor_chain(d), noise_lsb=noise_lsb)
+        stream = io.StringIO(newline="")
+        writer = csv.writer(stream)
+        writer.writerow(["value", "unit", "how", "expected_code", "accept_min", "accept_max", "reading_1", "reading_2", "reading_3"])
+        for point in plan["points"]:
+            writer.writerow([f"{point['value']:g}", d["sensor"].get("unit", ""), point["how"], point["expected_code"],
+                             point["accept_min"], point["accept_max"], "", "", ""])
+        return {"status": "ok", "csv": stream.getvalue(), "points": plan["points"]}
+    return _guard(go)
+
+
+def read_measurements(text: str) -> list[dict]:
+    """Readings from the filled template, or from any CSV with a ``value`` column and one or more reading columns.
+    Commas, semicolons and tabs separate; a decimal comma is accepted when the separator is another sign."""
+    text = text.lstrip("\ufeff")
+    first = text.splitlines()[0] if text.strip() else ""
+    delimiter = max(";\t,", key=first.count)
+    if not first.count(delimiter):
+        raise DesignError("the CSV needs a 'value' column and at least one reading column")
+
+    def number(cell: str) -> float:
+        cell = cell.strip()
+        try:
+            return float(cell.replace(",", ".") if delimiter != "," else cell)
+        except ValueError:
+            raise DesignError(f"cannot read '{cell}' in the measurements") from None
+
+    reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
+    names = {str(name or "").strip().casefold(): name for name in reader.fieldnames or []}
+    value = names.get("value") or names.get("valor")
+    columns = [name for key, name in names.items() if key.startswith(("reading", "code", "lectura", "codigo", "código"))]
+    if value is None or not columns:
+        raise DesignError("the CSV needs a 'value' column and at least one reading column")
+    readings: dict[float, list] = {}
+    for row in reader:
+        codes = [number(row[name]) for name in columns if (row.get(name) or "").strip()]
+        if codes:
+            readings.setdefault(number(row[value] or ""), []).extend(codes)
+    if not readings:
+        raise DesignError("the CSV has no readings")
+    return [{"value": point, "codes": codes} for point, codes in readings.items()]
+
+
+def measurements_csv(design: dict, text: str, noise_lsb: int = 4, save: bool = True):
+    return _guard(lambda: measurements(design, read_measurements(text), noise_lsb, save))
 
 
 def enclosure(design: dict, wall: float = 2.0, clearance: float = 1.5, cable_hole: float = 6.0):
@@ -185,6 +238,20 @@ def record(record_id: str):
     if not isinstance(rec, dict) or rec.get("id") != record_id:
         raise ValueError("invalid record")
     return rec | {"uri": record_uri(record_id), "private": private_record(rec)}
+
+
+def delete_record(record_id: str) -> dict:
+    """Remove a saved check or study, with the enclosures attached to it."""
+    from . import library
+
+    if not re.fullmatch(r"[0-9A-Za-z_-]{1,80}", record_id or ""):
+        raise KeyError(record_id)
+    try:
+        (data_dir() / "records" / f"{record_id}.json").unlink()
+    except FileNotFoundError:
+        raise KeyError(record_id) from None
+    library.forget_record(record_id)
+    return {"status": "deleted", "uri": record_uri(record_id)}
 
 
 def private_record(rec: dict) -> bool:

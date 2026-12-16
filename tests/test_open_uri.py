@@ -21,6 +21,16 @@ CASES = [
     ("hoard://shannon/example/machine_sensor", "/?example=machine_sensor"),
     ("hoard://shannon/example/machine_sensor%3Awrong_pin", "/?example=machine_sensor%3Awrong_pin"),
 ]
+DESIGN = "00112233445566778899aabbccddeeff"
+LOCATED = [
+    (f"hoard://shannon/design/{DESIGN}", None, f"/?design={DESIGN}"),
+    (f"hoard://shannon/design/{DESIGN}", "component:R1", f"/?design={DESIGN}&component=R1"),
+    (f"hoard://shannon/record/{RECORD}", "component:RT1", f"/?record={RECORD}&component=RT1"),
+    (f"hoard://shannon/record/{RECORD}", "enclosure:3", f"/?record={RECORD}&enclosure=3"),
+    ("hoard://shannon/component/resistor-10k-1pct", None, "/?part=resistor-10k-1pct"),
+    ("hoard://shannon/component/resistor-10k-1pct", f"design:{DESIGN}:R1", f"/?design={DESIGN}&component=R1"),
+    ("hoard://shannon/component/resistor-10k-1pct", f"record:{RECORD}:R1", f"/?record={RECORD}&component=R1"),
+]
 NOT_LINKED = ["hoard://shannon/board/first"]
 
 RESOLVER = r'''
@@ -56,12 +66,11 @@ def _hub_resolve(tmp_path: Path, cases: list) -> dict:
 
 def test_open_patterns_are_valid_for_the_hub(tmp_path):
     declared = _manifest()["x-family"]["open"]
-    assert declared == [
-        {"uri": "hoard://shannon/record/{id}", "path": "/?record={id}"},
-        {"uri": "hoard://shannon/example/{id}", "path": "/?example={id}"},
-    ]
-    answer = _hub_resolve(tmp_path, [])
-    assert answer["errors"] == [] and answer["patterns"] == len(declared) == 2
+    answer = _hub_resolve(tmp_path, [[uri, locator] for uri, locator, _ in LOCATED])
+    assert answer["errors"] == [] and answer["patterns"] == len(declared)
+    for (uri, locator, path), found in zip(LOCATED, answer["results"], strict=True):
+        assert found["ok"] and found["exact"], (uri, locator, found)
+        assert found["url"] == "http://app.test" + path, (uri, locator)
 
 
 def test_a_record_uri_opens_its_page(tmp_path):

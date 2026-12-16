@@ -4,9 +4,27 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import service
+from . import bom, compare, handoffs, library, service
+from .design import DesignError
 
 mcp = MCPServer("Shannon's Hoard")
+READ = ToolAnnotations(readOnlyHint=True, openWorldHint=False)
+
+
+def _guarded(fn):
+    """Missing saved items and unreadable designs as answers an agent can act on."""
+    try:
+        return fn()
+    except KeyError as error:
+        return {"status": "invalid", "error": f"not found: {error.args[0] if error.args else error}"}
+    except DesignError as error:
+        return {"status": "needs-input" if error.questions else "invalid", "error": str(error), "questions": error.questions}
+
+
+@mcp.tool(annotations=READ)
+def shannon_health() -> dict:
+    """Report that the bench answers, with its version. Opens no design and computes nothing."""
+    return {"ok": True, "service": "shannon-hoard", "version": service.VERSION}
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
@@ -51,6 +69,18 @@ def shannon_evaluate_measurements(design: dict, readings: list[dict], noise_lsb:
     return service.measurements(design, readings, noise_lsb)
 
 
+@mcp.tool(annotations=READ)
+def shannon_measurement_template(design: dict, noise_lsb: int = 4) -> dict:
+    """CSV with the design's test points, expected codes and acceptance bands, with empty columns for the readings."""
+    return service.measurement_template(design, noise_lsb)
+
+
+@mcp.tool()
+def shannon_evaluate_measurements_csv(design: dict, csv_text: str, noise_lsb: int = 4) -> dict:
+    """Evaluate the filled measurement template, or any CSV with a value column and reading columns. Saved as a record."""
+    return service.measurements_csv(design, csv_text, noise_lsb)
+
+
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
 def shannon_enclosure(design: dict, wall: float = 2.0, clearance: float = 1.5, cable_hole: float = 6.0) -> dict:
     """Enclosure and lid as CAD specs (mm) for Vulcan's Hoard, sized from design.board (width_mm, depth_mm, height_mm)."""
@@ -83,6 +113,128 @@ def shannon_records(record_id: str | None = None, limit: int = 50) -> dict | lis
         except KeyError:
             return {"status": "invalid", "error": f"unknown record {record_id}"}
     return service.records(limit)
+
+
+@mcp.tool()
+def shannon_delete_record(record_id: str) -> dict:
+    """Delete a saved check or study and the enclosures attached to it."""
+    return _guarded(lambda: service.delete_record(record_id))
+
+
+@mcp.tool(annotations=READ)
+def shannon_designs(design_id: str | None = None, revision: str | None = None, query: str = "", limit: int = 50) -> dict | list:
+    """List the design library by name, or read one design at its latest or an earlier revision, with its history."""
+    return _guarded(lambda: library.design(design_id, revision)) if design_id else library.designs(query, limit)
+
+
+@mcp.tool()
+def shannon_save_design(design: dict, design_id: str | None = None, name: str | None = None) -> dict:
+    """Save a design in the library without computing anything, complete or not. With design_id, adds a revision to it;
+    the same content keeps its revision. Returns the family address and revision."""
+    return _guarded(lambda: library.save(design, design_id, name))
+
+
+@mcp.tool()
+def shannon_delete_design(design_id: str) -> dict:
+    """Delete a design and all its revisions from the library."""
+    return _guarded(lambda: library.delete(design_id))
+
+
+@mcp.tool(annotations=READ)
+def shannon_components(design: dict | None = None, address: str | None = None, revision: str | None = None) -> dict:
+    """Component list of a design, or of the saved design, record or example at a family address: one line per reference
+    with value, unit, tolerance, quantity, connected pins and part address, plus equivalent parts grouped with their
+    total. Incomplete designs are listed and the missing values named."""
+    def go():
+        content, ref = (design, None) if design else compare.resolve({"uri": address, "revision": revision})
+        listing = bom.component_list(content)
+        return {"status": "ok", "design": ref, **listing, "columns": bom.table_columns(), "csv": bom.table_csv(listing, ref).decode()}
+    return _guarded(go)
+
+
+@mcp.tool(annotations=READ)
+def shannon_component_uses(part_key: str) -> dict:
+    """Which saved designs use a part (the last piece of its hoard://shannon/component/ address), with the references."""
+    return {"uri": bom.part_uri(part_key), "uses": library.component_uses(part_key)}
+
+
+@mcp.tool(annotations=READ)
+def shannon_compare_designs(before: dict | str, after: dict | str) -> dict:
+    """Compare two designs, given inline or by family address: parts added, removed and changed, pins moved between nets,
+    sensor, board and firmware changes, and the verdict of each one with the findings that appear or go away."""
+    return _guarded(lambda: compare.compare_references(before, after))
+
+
+@mcp.tool(annotations=READ)
+def shannon_design_choices(query: str = "", limit: int = 30) -> dict:
+    """Find saved designs and checks by name, as references (address and revision) that another app can attach to."""
+    return handoffs.design_choices(query, limit)
+
+
+@mcp.tool()
+def attach_enclosure(v: int, request_id: str, flow_id: str, origin: handoffs.Ref, scope: dict, project: handoffs.Ref,
+                     payload: handoffs.EnclosurePayload) -> dict:
+    """Attach a case model and its optional thermal study to a sensor's design record. Checks that the board fits and that
+    the study used that same model revision when their apps answer. Returns a replayable family receipt."""
+    return handoffs.attach_enclosure(handoffs.EnclosureDelivery(
+        v=v, request_id=request_id, flow_id=flow_id, origin=origin, scope=scope, project=project, payload=payload))
+
+
+@mcp.tool(annotations=READ)
+def family_delivery_get(request_id: str) -> dict:
+    """Read the receipt of a family delivery received by Shannon."""
+    return handoffs.receipt(request_id)
+
+
+@mcp.tool(annotations=READ)
+def shannon_enclosures(record_id: str) -> dict:
+    """Case models and thermal studies attached to a record, with the fit and the temperatures reported by their apps."""
+    return {"record": service.record_uri(record_id), "enclosures": library.enclosures(record_id)}
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=True))
+def shannon_project_choices(query: str = "") -> dict:
+    """Find active projects by name, as the reference and scope that the sending tools take."""
+    return handoffs.project_choices(query)
+
+
+@mcp.tool()
+def shannon_send_parts(source_kind: str, source_id: str, quantity: int, requested_by: str, refs: list[str] | None = None,
+                       project: handoffs.Ref | None = None, scope: dict | None = None, revision: str | None = None,
+                       include_supplies: bool = False) -> dict:
+    """Prepare a workshop lot with the parts of a saved design ('design') or check ('record'): one line per reference, for
+    quantity units by requested_by (YYYY-MM-DD). Without a project, one named after the design is created."""
+    return _guarded(lambda: handoffs.send_parts(source_kind, source_id, handoffs.LotRequest(
+        quantity=quantity, requested_by=requested_by, refs=refs, project=project, scope=scope, revision=revision,
+        include_supplies=include_supplies)))
+
+
+@mcp.tool()
+def shannon_send_table(source_kind: str, source_id: str, project: handoffs.Ref | None = None, scope: dict | None = None,
+                       revision: str | None = None) -> dict:
+    """Save the component list of a saved design or check as a CSV in a project, registered with the design revision."""
+    return _guarded(lambda: handoffs.send_table(source_kind, source_id, handoffs.Destination(
+        project=project, scope=scope, revision=revision)))
+
+
+@mcp.tool()
+def shannon_build_enclosure(source_kind: str, source_id: str, wall: float = 2.0, clearance: float = 1.5,
+                            cable_hole: float = 6.0, revision: str | None = None) -> dict:
+    """Make the case and lid of a saved design in the 3D studio and attach the case to the design's record. mm."""
+    return _guarded(lambda: handoffs.build_enclosure(source_kind, source_id, handoffs.EnclosureBuild(
+        wall=wall, clearance=clearance, cable_hole=cable_hole, revision=revision)))
+
+
+@mcp.tool(annotations=READ)
+def shannon_deliveries(address: str) -> list[dict]:
+    """What was sent from the saved design or record at this address, with each receipt."""
+    return library.deliveries(address.partition("#")[0])
+
+
+@mcp.tool()
+def shannon_publish(source_kind: str, source_id: str) -> dict:
+    """Publish a saved design or check in central memory: address, name, component summary and findings."""
+    return _guarded(lambda: handoffs.publish(source_kind, source_id))
 
 
 try:  # the skills this app carries, for the agent that connects
