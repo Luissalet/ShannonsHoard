@@ -30,7 +30,7 @@
   .pane { display: none; } .pane.on { display: block; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--hoard-border); vertical-align: top; }
-  th { color: var(--hoard-text-dim); font-weight: 500; font-size: 12px; }
+  th { color: var(--hoard-text-dim); font-weight: 500; font-size: 12px; overflow-wrap: normal; }
   .ok { color: var(--hoard-success); font-weight: 600; } .bad { color: var(--hoard-danger); font-weight: 600; } .warn { color: var(--hoard-warning); font-weight: 600; }
   .stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr)); gap: 10px; }
   .stat { background: var(--hoard-elevated); border-radius: var(--hoard-radius); padding: 10px 12px; }
@@ -64,6 +64,29 @@
     .tabs button { min-height: 44px; }
   }
   code { font-family: var(--hoard-font-mono); font-size: 12px; }
+  button.link { background: none; border: 0; padding: 2px 0; color: var(--hoard-accent); cursor: pointer; font: inherit; text-decoration: underline; text-underline-offset: 2px; }
+  .map-scroll { overflow-x: auto; background: var(--hoard-sunken); border: 1px solid var(--hoard-border); border-radius: var(--hoard-radius); padding: 8px; margin: 10px 0; }
+  .wiring-map { display: block; max-width: none; font: 11px var(--hoard-font-sans); }
+  .wiring-map text { fill: var(--hoard-text-muted); }
+  .wiring-map line { stroke: var(--hoard-border-strong, var(--hoard-text-dim)); stroke-width: 1.5; opacity: .55; }
+  .wiring-map .hit { fill: transparent; }
+  .wiring-map .part, .wiring-map .net { cursor: pointer; }
+  .wiring-map .part > rect:not(.hit) { fill: var(--hoard-elevated); stroke: var(--hoard-border); }
+  .wiring-map .part.incomplete > rect:not(.hit) { stroke: var(--hoard-warning); stroke-dasharray: 4 3; }
+  .wiring-map .part.picked > rect:not(.hit) { stroke: var(--hoard-accent); stroke-width: 2.5; }
+  .wiring-map .ref { fill: var(--hoard-text); font-weight: 600; font-size: 13px; }
+  .wiring-map .pin circle { fill: var(--hoard-text-dim); }
+  .wiring-map .pin text { font-size: 9px; }
+  .wiring-map .lit line { stroke: var(--hoard-accent); opacity: 1; stroke-width: 2.5; }
+  .wiring-map .lit circle { fill: var(--hoard-accent); }
+  .wiring-map .net.lit text { fill: var(--hoard-accent); font-weight: 600; }
+  #component-table tr.picked td { background: var(--hoard-elevated); }
+  .sending { margin-top: 16px; border-top: 1px solid var(--hoard-border); padding-top: 12px; }
+  .sending > summary { cursor: pointer; font-weight: 600; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  #saved-as { font-size: 12px; color: var(--hoard-text-muted); margin: 8px 0 0; }
+  .attached { border: 1px solid var(--hoard-border); border-radius: var(--hoard-radius); padding: 10px 12px; margin: 8px 0; }
+  .attached p { margin: 4px 0; }
 </style>
 </head>
 <body>
@@ -84,11 +107,18 @@
       </div>
       <label for="design" data-copy>Components, nets, sensor, firmware and board size (JSON)</label>
       <textarea id="design" spellcheck="false"></textarea>
+      <p id="saved-as" role="status"></p>
       <div class="row">
         <button class="hoard-btn hoard-btn-primary" id="btn-check" data-copy>Check design</button>
+        <button class="hoard-btn" id="btn-components" data-copy>Components</button>
         <button class="hoard-btn" id="btn-sensor" data-copy>Sensor study</button>
         <button class="hoard-btn" id="btn-header" data-copy>Firmware table</button>
         <button class="hoard-btn" id="btn-enclosure" data-copy>Enclosure</button>
+      </div>
+      <div class="row">
+        <input id="design-name" aria-label="Design name" placeholder="Design name">
+        <button class="hoard-btn" id="btn-save" data-copy>Save design</button>
+        <button class="hoard-btn" id="btn-save-copy" data-copy hidden>Save a copy</button>
       </div>
       <div id="status" role="status"></div>
     </section>
@@ -106,19 +136,46 @@
     <section class="hoard-card">
       <div class="tabs" role="tablist" aria-label="Workbench results">
         <button class="on" id="tab-checks" role="tab" aria-selected="true" aria-controls="pane-checks" tabindex="0" data-pane="checks" data-copy>Checks</button>
+        <button id="tab-components" role="tab" aria-selected="false" aria-controls="pane-components" tabindex="-1" data-pane="components" data-copy>Components</button>
         <button id="tab-power" role="tab" aria-selected="false" aria-controls="pane-power" tabindex="-1" data-pane="power" data-copy>Power</button>
         <button id="tab-sensor" role="tab" aria-selected="false" aria-controls="pane-sensor" tabindex="-1" data-pane="sensor" data-copy>Sensor</button>
         <button id="tab-firmware" role="tab" aria-selected="false" aria-controls="pane-firmware" tabindex="-1" data-pane="firmware" data-copy>Firmware</button>
         <button id="tab-enclosure" role="tab" aria-selected="false" aria-controls="pane-enclosure" tabindex="-1" data-pane="enclosure" data-copy>Enclosure</button>
+        <button id="tab-compare" role="tab" aria-selected="false" aria-controls="pane-compare" tabindex="-1" data-pane="compare" data-copy>Compare</button>
+        <button id="tab-designs" role="tab" aria-selected="false" aria-controls="pane-designs" tabindex="-1" data-pane="designs" data-copy>Designs</button>
         <button id="tab-records" role="tab" aria-selected="false" aria-controls="pane-records" tabindex="-1" data-pane="records" data-copy>Records</button>
       </div>
       <div id="questions"></div>
       <div class="pane on" id="pane-checks" role="tabpanel" aria-labelledby="tab-checks" tabindex="0"><p class="muted" data-copy>Pick an example and press Check design.</p></div>
+      <div class="pane" id="pane-components" role="tabpanel" aria-labelledby="tab-components" tabindex="0"></div>
       <div class="pane" id="pane-power" role="tabpanel" aria-labelledby="tab-power" tabindex="0"><p class="muted" data-copy>The power budget appears after a check.</p></div>
       <div class="pane" id="pane-sensor" role="tabpanel" aria-labelledby="tab-sensor" tabindex="0"><p class="muted" data-copy>Run the sensor study.</p></div>
       <div class="pane" id="pane-firmware" role="tabpanel" aria-labelledby="tab-firmware" tabindex="0"><p class="muted" data-copy>Firmware pin use appears after a check; the lookup table with Firmware table.</p></div>
       <div class="pane" id="pane-enclosure" role="tabpanel" aria-labelledby="tab-enclosure" tabindex="0"><p class="muted" data-copy>Press Enclosure.</p></div>
-      <div class="pane" id="pane-records" role="tabpanel" aria-labelledby="tab-records" tabindex="0"><p class="muted" data-copy>Loading…</p></div>
+      <div class="pane" id="pane-compare" role="tabpanel" aria-labelledby="tab-compare" tabindex="0">
+        <label for="compare-with" data-copy>Compare the editor with</label>
+        <select id="compare-with"></select>
+        <div class="row"><button class="hoard-btn" id="btn-compare" data-copy>Compare</button></div>
+        <div id="compare-result"></div>
+      </div>
+      <div class="pane" id="pane-designs" role="tabpanel" aria-labelledby="tab-designs" tabindex="0">
+        <div id="part-uses" hidden></div>
+        <label for="designs-search" data-copy>Find a design by name</label>
+        <input id="designs-search" type="search">
+        <div id="designs-list" style="margin-top:12px"></div>
+      </div>
+      <div class="pane" id="pane-records" role="tabpanel" aria-labelledby="tab-records" tabindex="0">
+        <div id="records-list-view">
+          <div class="fields" id="records-filter" hidden>
+            <div><label for="records-search" data-copy>Find a record by name</label><input id="records-search" type="search"></div>
+            <div><label for="records-kind" data-copy>Kind</label><select id="records-kind">
+              <option value="" data-copy>All</option><option value="check" data-copy>check</option><option value="sensor" data-copy>sensor</option>
+              <option value="measurements" data-copy>measurements</option><option value="enclosure" data-copy>enclosure</option></select></div>
+          </div>
+          <div id="records-list" style="margin-top:12px"></div>
+        </div>
+        <div id="record-open" tabindex="-1" hidden></div>
+      </div>
     </section>
   </div>
 </main>
@@ -127,6 +184,8 @@
 import { lang, t } from '/static/workbench-copy.js';
 import { enhance } from '/api/family/uri-links.js';
 import { arrive, copyAddress, relatedPanel } from '/static/workbench-family.js';
+import { element, refLink, setupComponents } from '/static/components.js';
+import { setupLibrary } from '/static/design-library.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -151,11 +210,11 @@ function workbenchUrl(key, value) {
 function setStatus(t, cls = '') { $('#status').className = cls; $('#status').textContent = t; }
 function busy(on) { document.querySelectorAll('button.hoard-btn').forEach((b) => (b.disabled = on)); }
 function design() { try { return JSON.parse($('#design').value); } catch (e) { throw new Error(t('The design is not valid JSON.')); } }
-async function api(path, body, raw = false) {
-  const r = await fetch(path, body === undefined ? { signal: AbortSignal.timeout(8000) } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+async function api(path, body, raw = false, method = undefined) {
+  const r = await fetch(path, body === undefined ? { method, signal: AbortSignal.timeout(8000) } : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   if (raw && r.ok) return r.text();
   const j = await r.json().catch(() => ({}));
-  if (body !== undefined) {
+  if (body !== undefined && !/^\/api\/(components|designs|family)/.test(path)) {
     const result = j.detail || j;
     lastOperation = { path, input: structuredClone(body), status: result.status, record_id: result.record_id,
       verdict: result.verdict, issues: result.issues, power: result.power,
@@ -173,10 +232,15 @@ function tab(name) {
     button.tabIndex = active ? 0 : -1;
     $('#' + button.getAttribute('aria-controls')).classList.toggle('on', active);
   }
-  if (name === 'records' && $('#record-open').hidden && !$('#records-list').hidden) loadRecords();
+  if (name === 'records' && $('#record-open').hidden) loadRecords();
+  if (name === 'designs') library.refresh();
+  if (name === 'compare') library.choices();
 }
 for (const [index, button] of tabs.entries()) {
-  button.addEventListener('click', () => tab(button.dataset.pane));
+  button.addEventListener('click', () => {
+    if (button.dataset.pane === 'components' && !$('#pane-components').childElementCount) $('#btn-components').click();
+    else tab(button.dataset.pane);
+  });
   button.addEventListener('keydown', (event) => {
     const next = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
     if (next === undefined) return;
@@ -230,7 +294,8 @@ async function pick(id, linked = false) {
   try {
     const example = await api('/api/examples/' + encodeURIComponent(id));
     if ($('#example').value !== id || editor.value !== before) return;
-    editor.value = JSON.stringify(example, null, 2);
+    setEditor(example, null);
+    $('#example').value = id;
     $('#example-actions').hidden = false;
     if (linked) arrive($('#example-arrival'), $('#example').selectedOptions[0].textContent);
   } catch (error) {
@@ -244,21 +309,29 @@ function markCustomDesign() {
   $('#example-actions').hidden = true;
 }
 $('#example').addEventListener('change', (event) => pick(event.target.value));
-$('#design').addEventListener('input', markCustomDesign);
+$('#design').addEventListener('input', () => { markCustomDesign(); keepDraft(true); });
 $('#copy-example').addEventListener('click', () => copyAddress(exampleUris.get($('#example').value), setStatus));
 
 const LEVEL = { error: 'bad', warning: 'warn' };
 $('#btn-check').addEventListener('click', () => run(t('Check'), async () => {
-  const r = await api('/api/check', { design: design() });
+  const checked = design();
+  const r = await api('/api/check', { design: checked });
   const verdictCls = r.verdict === 'clean' ? 'ok' : r.verdict === 'errors' ? 'bad' : 'warn';
   $('#pane-checks').innerHTML = `<div class="stats"><div class="stat"><b class="${verdictCls}">${esc(t(r.verdict))}</b><span>${t('verdict')}</span></div>
     <div class="stat"><b class="${r.errors ? 'bad' : ''}">${r.errors}</b><span>${t('errors')}</span></div><div class="stat"><b class="${r.warnings ? 'warn' : ''}">${r.warnings}</b><span>${t('warnings')}</span></div></div>
-    ${r.issues.length ? `<table style="margin-top:12px"><tr><th>${t('level')}</th><th>${t('check')}</th><th>${t('finding')}</th></tr>${r.issues.map((i) => `<tr><td class="${LEVEL[i.level] || ''}">${esc(t(i.level))}</td><td><code>${esc(i.code)}</code></td><td lang="en">${esc(i.message)}</td></tr>`).join('')}</table>` : `<p class="ok">${t('No findings: wiring, limits and firmware agree.')}</p>`}
+    ${r.issues.length ? `<table style="margin-top:12px"><tr><th>${t('level')}</th><th>${t('check')}</th><th>${t('finding')}</th></tr>${r.issues.map((i) => `<tr><td class="${LEVEL[i.level] || ''}">${esc(t(i.level))}</td><td><code>${esc(i.code)}</code></td><td lang="en">${esc(i.message)}${i.where ? ` <button type="button" class="link" data-where="${esc(i.where)}">${t('Show in the wiring map')}</button>` : ''}</td></tr>`).join('')}</table>` : `<p class="ok">${t('No findings: wiring, limits and firmware agree.')}</p>`}
     ${r.operating_point ? `<h3>${t('Operating point at')} ${fmt(r.operating_point.temperature)} °C</h3><p class="muted" style="margin:0 0 6px">${t('Nets driven only by MCU outputs read 0 V: outputs are not part of the DC model.')}</p><table><tr><th>${t('net')}</th><th>${t('volts')}</th></tr>${Object.entries(r.operating_point.volts).map(([n, v]) => `<tr><td>${esc(n)}</td><td>${fmt(v, 4)} V</td></tr>`).join('')}</table>` : ''}
     <h3>${t('Assumptions')}</h3><ul class="notes">${r.assumptions.map((a) => `<li lang="en">${esc(a)}</li>`).join('')}</ul><p class="muted">${recordLink(r.record_id)}</p>`;
   $('#pane-power').innerHTML = r.power ? `<table><tr><th>${t('supply')}</th><th>${t('rail')}</th><th>${t('load')}</th><th>${t('limit')}</th><th>${t('detail')}</th></tr>${r.power.map((p) => `<tr><td>${esc(p.regulator || p.source)}</td><td>${esc(p.rail)}</td><td class="${p.max_ma && p.load_ma > p.max_ma ? 'bad' : ''}">${fmt(p.load_ma)} mA</td><td>${p.max_ma ? fmt(p.max_ma) + ' mA' : '—'}</td><td>${p.regulator ? `${t("input")} ${fmt(p.vin)} V, ${t("dropout")} ${fmt(p.dropout)} V, ${t("dissipates")} ${fmt(p.dissipation_w)} W; ` + (p.loads || []).map(([n, i]) => `${esc(n)} ${fmt(i)} mA`).join(', ') : ''}</td></tr>`).join('')}</table>
     ${r.leds?.length ? `<h3>LEDs</h3><table><tr><th>LED</th><th>${t('resistor')}</th><th>${t('driven by')}</th><th>${t('current')}</th></tr>${r.leds.map((l) => `<tr><td>${esc(l.led)}</td><td>${esc(l.resistor)}</td><td>${esc(l.drive)}</td><td>${fmt(l.current_ma)} mA</td></tr>`).join('')}</table>` : ''}` : `<p class="muted">${t('No power data (fix the connectivity errors first).')}</p>`;
   $('#pane-firmware').innerHTML = r.firmware ? `<h3>${t('Pins used by the firmware')}</h3><table><tr><th>${t('line')}</th><th>${t('call')}</th><th>${t('pin')}</th><th>${t('symbol')}</th></tr>${r.firmware.uses.map((u) => `<tr><td>${fmt(u.line)}</td><td><code>${esc(u.call)}</code></td><td>${esc(u.pin)}</td><td>${esc(u.symbol || '')}</td></tr>`).join('')}</table><p class="muted">${t('Wi-Fi in use:')} ${t(r.firmware.wifi ? 'yes' : 'no')} · ${t('ADC resolution set in code:')} ${esc(r.firmware.adc_resolution ?? t('default'))}</p>` : `<p class="muted">${t('The design has no firmware source.')}</p>`;
+  const refs = new Set(checked.components.map((part) => String(part.ref)));
+  for (const button of document.querySelectorAll('#pane-checks [data-where]')) {
+    const where = button.dataset.where, ref = where.split('.')[0];
+    const place = refs.has(ref) ? { ref } : checked.nets?.[where] ? { net: where } : null;
+    if (!place) { button.remove(); continue; }
+    button.addEventListener('click', () => components.show({ design: checked, ...place, back: () => { tab('checks'); button.focus(); } }));
+  }
   tab('checks');
 }));
 
@@ -311,15 +384,22 @@ $('#btn-sensor').addEventListener('click', () => run(t('Sensor study'), async ()
     <h3>${t('Physical test: acceptance bands')}</h3>
     <table><tr><th>${esc(r.variable)}</th><th>${t('how')}</th><th>${t('expected code')}</th><th>${t('accept')}</th><th>${t('readings (codes, comma-separated)')}</th></tr>
     ${r.test_plan.points.map((p, i) => `<tr><td>${fmt(p.value)}${u}</td><td>${esc(p.how)}</td><td>${fmt(p.expected_code)}</td><td>${fmt(p.accept_min)}–${fmt(p.accept_max)}</td><td><input data-reading="${i}" aria-label="${t('readings (codes, comma-separated)')} ${i + 1}" placeholder="${t('e.g. 3150, 3152')}"></td></tr>`).join('')}</table>
-    <div class="row"><button class="hoard-btn" id="btn-measure">${t('Evaluate readings')}</button></div><div id="measure-result"></div>
+    <div class="row"><button class="hoard-btn" id="btn-measure">${t('Evaluate readings')}</button><button class="hoard-btn" id="btn-template">${t('Download the template')}</button></div>
+    <label for="measure-file">${t('Or open the filled CSV')}</label><input id="measure-file" type="file" accept=".csv,text/csv"><div id="measure-result"></div>
     <p class="muted"><span lang="en">${esc(r.test_plan.note)}</span> ${recordLink(r.record_id)}</p>`;
   $('#chart').appendChild(chart(r.rows, a?.target, r.unit || ''));
   $('#btn-measure').addEventListener('click', () => run(t('Evaluation'), async () => {
     const readings = r.test_plan.points.map((p, i) => ({ value: p.value, codes: $(`[data-reading="${i}"]`).value.split(/[,\s]+/).filter(Boolean).map(Number) })).filter((x) => x.codes.length);
-    const m = await api('/api/measurements', { design: studiedDesign, readings });
-    $('#measure-result').innerHTML = `<table><tr><th>${t('point')}</th><th>${t('mean code')}</th><th>${t('spread')}</th><th>${t('band')}</th><th></th></tr>${m.results.map((x) => `<tr><td>${fmt(x.value)}${u}</td><td>${fmt(x.mean_code, 5)}</td><td>${esc(x.spread)}</td><td>${x.band ? x.band.join('–') : ''}</td><td class="${x.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(x.verdict === 'rail' ? 'rail reading' : x.verdict))}</td></tr>`).join('')}</table>
-      <p>${t('Overall:')} <b class="${m.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(m.verdict))}</b>${m.monotonic ? '' : ' · readings are not monotonic with the reference'}</p>`;
+    showMeasurements(await api('/api/measurements', { design: studiedDesign, readings }));
   }));
+  $('#btn-template').addEventListener('click', () => run(t('Template'), async () =>
+    download('measurements.csv', await api('/api/measurements/template.csv', { design: studiedDesign }, true), 'text/csv')));
+  $('#measure-file').addEventListener('change', (event) => event.target.files[0] && run(t('Evaluation'), async () =>
+    showMeasurements(await api('/api/measurements/csv', { design: studiedDesign, csv_text: await event.target.files[0].text() }))));
+  function showMeasurements(m) {
+    $('#measure-result').innerHTML = `<table><tr><th>${t('point')}</th><th>${t('mean code')}</th><th>${t('spread')}</th><th>${t('band')}</th><th></th></tr>${m.results.map((x) => `<tr><td>${fmt(x.value)}${u}</td><td>${fmt(x.mean_code, 5)}</td><td>${esc(x.spread)}</td><td>${x.band ? x.band.join('–') : ''}</td><td class="${x.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(x.verdict === 'rail' ? 'rail reading' : x.verdict))}</td></tr>`).join('')}</table>
+      <p>${t('Overall:')} <b class="${m.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(m.verdict))}</b>${m.monotonic ? '' : ' · ' + t('readings are not monotonic with the reference')}</p><p class="muted">${recordLink(m.record_id)}</p>`;
+  }
   tab('sensor');
 }));
 
@@ -349,8 +429,7 @@ $('#btn-import').addEventListener('click', () => run(t('Import'), async () => {
   if (!f) throw new Error(t('Choose a .net file.'));
   const supplies = $('#sup-net').value.trim() ? [{ net: $('#sup-net').value.trim(), voltage: parseFloat($('#sup-v').value), max_ma: parseFloat($('#sup-ma').value) || null }] : null;
   const r = await api('/api/import/kicad', { netlist: await f.text(), name: f.name.replace(/\.net$/i, ''), supplies });
-  $('#design').value = JSON.stringify(r.design, null, 2);
-  markCustomDesign();
+  setEditor(r.design, null, true);
   $('#import-report').innerHTML = `${r.design.components.length} ${t("components")}, ${Object.keys(r.design.nets).length} ${t("nets")}.` + (r.questions.length ? `<ul class="notes">${r.questions.map((q) => `<li>${esc(q)}</li>`).join('')}</ul>` : ' ' + t('Nothing missing.'));
 }));
 
@@ -361,6 +440,131 @@ function recordLink(id) {
 function recordTitle(record) {
   return record.name?.trim() || t('Unnamed design');
 }
+// ---------- what the editor holds ----------
+let current = null;       // the saved design or record the editor started from: { kind, id, uri, revision, name, text }
+const DRAFT = 'shannon-draft';
+function keepDraft(edited) {
+  const text = $('#design').value;
+  try { sessionStorage.setItem(DRAFT, JSON.stringify({ text, current, edited })); } catch { /* the draft stays in the page */ }
+  showOrigin();
+}
+function showOrigin() {
+  const line = $('#saved-as');
+  $('#btn-save-copy').hidden = current?.kind !== 'design';
+  line.replaceChildren();
+  if (!current) return;
+  const changed = $('#design').value !== current.text;
+  line.append(element('a', { href: workbenchUrl(current.kind, current.id) }, current.name),
+    current.kind === 'design' ? ` · ${t('revision')} ${current.revision}` : ` · ${t('from a record')}`, changed ? ` · ${t('with unsaved changes')}` : '', ' ',
+    element('button', { type: 'button', class: 'link', onclick: () => copyAddress(current.uri, setStatus) }, t('Copy address')));
+}
+function setEditor(content, saved, edited = false) {
+  const text = JSON.stringify(content, null, 2);
+  $('#design').value = text;
+  $('#design-name').value = content.name || '';
+  current = saved ? { ...saved, text } : null;
+  markCustomDesign();
+  keepDraft(edited);
+}
+// Load a saved design into the editor, unless the person has a draft of their own there.
+function offerDesign(line, content, saved) {
+  const draft = editedDraft();
+  const load = () => {
+    setEditor(content, saved);
+    line.textContent = t('The design is loaded in the editor.');
+  };
+  if (!draft || draft === JSON.stringify(content, null, 2)) return load();
+  line.replaceChildren(t('Your draft is still in the editor.') + ' ', element('button', { type: 'button', class: 'hoard-btn', onclick: load }, t('Load this design in the editor')));
+}
+function storedDraft() { try { return JSON.parse(sessionStorage.getItem(DRAFT)); } catch { return null; } }
+function editedDraft() {
+  const stored = storedDraft();
+  return stored?.edited && stored.text.trim() && $('#design').value === stored.text ? stored.text : null;
+}
+function restoreDraft() {
+  const stored = storedDraft();
+  if (!stored?.text?.trim()) return false;
+  $('#design').value = stored.text;
+  current = stored.current || null;
+  try { $('#design-name').value = JSON.parse(stored.text).name || ''; } catch { /* unfinished JSON */ }
+  showOrigin();
+  return true;
+}
+async function saveDesign(asCopy = false) {
+  const content = design();
+  const name = $('#design-name').value.trim();
+  const saved = await api('/api/designs', { design: content, name: name || null, design_id: !asCopy && current?.kind === 'design' ? current.id : null });
+  setEditor(saved.design, { kind: 'design', id: saved.id, uri: saved.uri, revision: saved.revision, name: saved.name });
+  return current;
+}
+// Sending needs an address: a draft that is not saved as it is goes to the library first.
+async function ensureSaved(subject) {
+  if (subject.saved) return subject.saved;
+  const shown = JSON.stringify(subject.design);
+  if (current && $('#design').value === current.text && shown === JSON.stringify(design())) return current;
+  if (shown === JSON.stringify(design())) return saveDesign();
+  const saved = await api('/api/designs', { design: subject.design });
+  return { kind: 'design', id: saved.id, uri: saved.uri, revision: saved.revision, name: saved.name };
+}
+$('#btn-save').addEventListener('click', () => run(t('Save'), () => saveDesign()));
+$('#btn-save-copy').addEventListener('click', () => run(t('Save'), () => saveDesign(true)));
+$('#btn-components').addEventListener('click', () => run(t('Components'), () => components.show({
+  saved: current && $('#design').value === current.text ? current : null })));
+async function publish(saved, say) {
+  say(t('Publishing…'));
+  try {
+    const answer = await api(`/api/${saved.kind}s/${saved.id}/publish`, {});
+    if (answer.ok) say(t('Published in central memory.'));
+    else if (answer.kind === 'private') say(t('Private item: it is not published.'));
+    else if (['app_down', 'hub_down', 'app_missing'].includes(answer.kind)) say(t('The central memory is not running.') + (answer.queued ? ' ' + t('The publication is queued.') : ''));
+    else say(t('The central memory could not answer.'));
+  } catch (error) { say(error.message); }
+}
+async function showEnclosures(record) {
+  const box = $('#record-enclosures');
+  const rows = await api(`/api/records/${encodeURIComponent(record.id)}/enclosures`).catch(() => []);
+  if (!rows.length) return;
+  box.replaceChildren(element('h3', {}, t('Attached enclosures')), ...rows.map((row) => {
+    const model = row.model_facts, study = row.study_facts;
+    const block = element('div', { class: 'attached', id: 'enclosure-' + row.id, tabindex: '-1' },
+      element('p', {}, refLink(row.model, model?.name || t('Open the model')), ` · ${t('revision')} ${row.model.revision}`,
+        model?.outer_mm ? ` · ${model.outer_mm.map((side) => fmt(side)).join(' × ')} mm` : ''));
+    if (model && 'fits' in model) block.append(element('p', { class: model.fits ? 'ok' : 'bad' },
+      model.fits ? `${t('The board fits, with a total margin of')} ${fmt(model.margin_mm)} mm` : t('The board does not fit in this case.')));
+    if (row.study) {
+      const values = (study?.quantities || []).map((item) => `${t(item.quantity)} ${fmt(item.value, 4)} ${item.unit}`).join(' · ');
+      block.append(element('p', {}, refLink(row.study, study?.name || t('Open the study')), values ? ` · ${values}` : ''));
+      if (study?.same_geometry === false) block.append(element('p', { class: 'warn' }, t('The study used another model or another revision of it.')));
+    }
+    if (!model || (row.study && !study)) {
+      const status = element('span', { role: 'status', class: 'muted' });
+      block.append(element('div', { class: 'row' }, element('button', { type: 'button', class: 'hoard-btn', onclick: async () => {
+        status.textContent = t('Checking…');
+        const answer = await api(`/api/records/${encodeURIComponent(record.id)}/enclosures/${row.id}/refresh`, {}).catch(() => ({}));
+        if (answer.updated) showEnclosures(record);
+        else status.textContent = t('Their apps are not answering.');
+      } }, t('Check the fit and the study')), status));
+    }
+    return block;
+  }));
+  const linked = query.get('enclosure') && $('#enclosure-' + CSS.escape(query.get('enclosure')));
+  if (linked) arrive(linked, t('Attached enclosures'));
+}
+async function openDesign(id) {
+  try {
+    const saved = await api('/api/designs/' + encodeURIComponent(id));
+    const link = { kind: 'design', id: saved.id, uri: saved.uri, revision: saved.revision, name: saved.name };
+    offerDesign($('#status'), saved.design, link);
+    const component = query.get('component');
+    await components.show({ design: saved.design, ref: component, saved: link });
+    if (!component) arrive($('#pane-components'), saved.name);
+  } catch (error) {
+    setStatus(t(error.status === 404 ? 'This item is no longer available.' : 'The design could not be loaded.'), 'bad');
+  }
+}
+const components = setupComponents({ api, design, download, ensureSaved, fmt, tab });
+const library = setupLibrary({ api, design, openDesign, run, tab, workbenchUrl });
+
 function listLink() {
   return `<a href="${esc(workbenchUrl('view', 'records'))}">${t('All records')}</a>`;
 }
@@ -374,12 +578,16 @@ function showRecord(record) {
   panel.dataset.record = record.id;
   panel.innerHTML = `${listLink()}
     <h3 id="record-title" data-hoard-links="off">${esc(title)}</h3>
-    <p class="muted">${facts.map(([label, value]) => `${t(label)} ${esc(value)}`).join(' ? ')}</p>
-    <p class="muted">${t('The design is loaded in the editor.')}</p>
+    <p class="muted">${facts.map(([label, value]) => `${t(label)} ${esc(value)}`).join(' · ')}</p>
+    <p class="muted" id="record-editor"></p>
     <div class="row"><button id="copy-record" class="hoard-btn">${t('Copy address')}</button>
+      <button id="record-components" class="hoard-btn">${t('Components')}</button>
+      <button id="record-publish" class="hoard-btn">${t('Publish')}</button>
+      <button id="record-delete" class="hoard-btn">${t('Delete')}</button>
       <a target="_blank" rel="noopener" href="/api/records/${encodeURIComponent(record.id)}">${t('Open JSON')}</a>
       <button id="jump-related" class="hoard-btn" hidden></button></div>
     <p id="record-message" class="muted" role="status" hidden></p>
+    <div id="record-enclosures"></div>
     <details><summary>${t('The saved result')}</summary><pre data-hoard-links="on" lang="en"></pre></details>`;
   panel.setAttribute('aria-labelledby', 'record-title');
   panel.removeAttribute('aria-label');
@@ -387,14 +595,25 @@ function showRecord(record) {
   details.addEventListener('toggle', () => {
     if (details.open) details.querySelector('pre').textContent = JSON.stringify(output, null, 2);
   }, { once: true });
-  $('#copy-record').addEventListener('click', () => copyAddress(record.uri, (message) => {
+  const say = (message) => {
     const status = $('#record-message');
     status.hidden = false;
     status.textContent = message;
-  }));
+  };
+  const saved = { kind: 'record', id: record.id, uri: record.uri, name: title };
+  $('#copy-record').addEventListener('click', () => copyAddress(record.uri, say));
+  $('#record-components').addEventListener('click', () => components.show({ design: record.design, saved }));
+  $('#record-publish').addEventListener('click', () => publish(saved, say));
+  $('#record-delete').addEventListener('click', async () => {
+    if (!confirm(`${t('Delete this record?')}\n${title}`)) return;
+    try {
+      await api('/api/records/' + encodeURIComponent(record.id), undefined, false, 'DELETE');
+      location.href = workbenchUrl('view', 'records');
+    } catch (error) { say(error.message); }
+  });
   panel.append(relatedPanel(record, $('#jump-related')));
-  $('#design').value = JSON.stringify(record.design, null, 2);
-  markCustomDesign();
+  showEnclosures(record);
+  offerDesign($('#record-editor'), record.design, saved);
   if ($('#tab-records').getAttribute('aria-selected') === 'true') arrive(panel, title);
 }
 function retryButton(action) {
@@ -407,19 +626,16 @@ function retryButton(action) {
 async function openRecord(id) {
   const panel = $('#record-open');
   panel.hidden = false;
-  $('#records-list').hidden = true;
+  $('#records-list-view').hidden = true;
   tab('records');
   panel.setAttribute('aria-label', t('Record details'));
   panel.setAttribute('aria-busy', 'true');
-  panel.textContent = t('Loading?');
-  const editor = $('#design');
-  const before = editor.value;
+  panel.textContent = t('Loading…');
   try {
     const record = await api('/api/records/' + encodeURIComponent(id));
-    // Keep an edit made while the record request was pending.
-    const edited = editor.value !== before ? editor.value : null;
     showRecord(record);
-    if (edited !== null) editor.value = edited;
+    const component = query.get('component');
+    if (component) await components.show({ design: record.design, ref: component, saved: { kind: 'record', id: record.id, uri: record.uri, name: recordTitle(record) } });
   } catch (error) {
     const message = t(error.status === 404 ? 'This item is no longer available.' : 'The record could not be loaded.');
     panel.innerHTML = `${listLink()}<p class="bad" role="alert">${message}</p>`;
@@ -429,23 +645,26 @@ async function openRecord(id) {
     panel.removeAttribute('aria-busy');
   }
 }
-let loadingRecords = false;
+let recordsTurn = 0;
 async function loadRecords() {
-  if (loadingRecords) return;
+  const turn = ++recordsTurn;
   const list = $('#records-list');
-  loadingRecords = true;
   list.setAttribute('aria-busy', 'true');
-  list.textContent = t('Loading?');
+  if (!list.childElementCount) list.textContent = t('Loading…');
   try {
-    const records = await api('/api/records?limit=60');
+    const everything = await api('/api/records?limit=400');
+    if (turn !== recordsTurn) return;
+    const words = $('#records-search').value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
+    const kind = $('#records-kind').value;
+    const records = everything.filter((record) => (!kind || record.kind === kind) && words.every((word) => recordTitle(record).toLocaleLowerCase().includes(word))).slice(0, 60);
+    $('#records-filter').hidden = !everything.length;
     list.innerHTML = records.length ? `<table><thead><tr><th>${t('design')}</th><th>${t('kind')}</th><th>${t('when')}</th></tr></thead><tbody>${records.map((record) => `<tr><td><a href="${esc(recordHref(record.id))}">${esc(recordTitle(record))}</a></td><td>${esc(t(record.kind))}</td><td>${esc(savedDate(record.created))}</td></tr>`).join('')}</tbody></table>` :
-      `<p class="muted">${t('No saved checks yet.')}</p>`;
+      `<p class="muted">${t(everything.length ? 'No record matches the filter.' : 'No saved checks yet.')}</p>`;
   } catch {
     list.innerHTML = `<p class="bad" role="alert">${t('The records could not be loaded.')}</p>`;
     list.append(retryButton(loadRecords));
   } finally {
-    loadingRecords = false;
-    list.removeAttribute('aria-busy');
+    if (turn === recordsTurn) list.removeAttribute('aria-busy');
   }
 }
 
@@ -460,8 +679,13 @@ enhance(document.querySelector('main > div:last-child'), { lang });
 enhance($('#import-report'), { lang });
 const linkedRecord = query.get('record');
 const linkedExample = linkedRecord === null ? query.get('example') : null;
-loadExamples(linkedExample, linkedRecord === null).catch(() => setStatus(t('The examples could not be loaded.'), 'bad'));
+const linkedDesign = query.get('design'), linkedPart = query.get('part');
+const restored = restoreDraft();
+for (const field of ['#records-search', '#records-kind']) $(field).addEventListener('input', loadRecords);
+loadExamples(linkedExample, linkedRecord === null && !linkedDesign && !restored).catch(() => setStatus(t('The examples could not be loaded.'), 'bad'));
 if (linkedRecord !== null) openRecord(linkedRecord);
+else if (linkedDesign) openDesign(linkedDesign);
+else if (linkedPart) library.partPage(linkedPart).catch(() => setStatus(t('The designs could not be loaded.'), 'bad'));
 else if (query.get('view') === 'records') tab('records');
 </script>
 </body>
