@@ -532,7 +532,7 @@ async function showEnclosures(record) {
     if (model && 'fits' in model) block.append(element('p', { class: model.fits ? 'ok' : 'bad' },
       model.fits ? `${t('The board fits, with a total margin of')} ${fmt(model.margin_mm)} mm` : t('The board does not fit in this case.')));
     if (row.study) {
-      const values = (study?.quantities || []).map((item) => `${t(item.quantity)} ${fmt(item.value, 4)} ${item.unit}`).join(' · ');
+      const values = (study?.quantities || []).map((item) => `${t(item.quantity).replaceAll('_', ' ')} ${fmt(item.value, 4)} ${item.unit}`).join(' · ');
       block.append(element('p', {}, refLink(row.study, study?.name || t('Open the study')), values ? ` · ${values}` : ''));
       if (study?.same_geometry === false) block.append(element('p', { class: 'warn' }, t('The study used another model or another revision of it.')));
     }
