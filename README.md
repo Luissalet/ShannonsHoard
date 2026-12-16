@@ -21,7 +21,12 @@ It is not a schematic editor and does not launch KiCad: it reads KiCad's netlist
 - **Firmware table**: a C99 header (`sensor_table.h`) with the code-to-value table of the nominal circuit and its interpolation function, with the round-trip error.
 - **Physical test**: acceptance bands at the design's reference points, or at the range minimum, midpoint and maximum by default. Per-point verdicts are pass, fail, unstable, rail (which can indicate an open or shorted sensor), or unknown point. The overall verdict also checks monotonicity.
 - **Enclosure**: an open box with floor and cable hole, plus a matching lid, as CAD specs (mm) for Vulcan's Hoard. Dimensions come from the width, depth and tallest component height entered in the design.
+- **Design library**: save a draft by name without running anything, complete or not. Each saved change is a revision that can be opened again. The editor keeps the draft while you look at records and other designs.
+- **Component list and wiring map**: one line per reference with value, unit, tolerance, quantity and pins, and equal parts grouped with their total. The map draws each component over the nets it touches. Pick a part or a net to see what it connects to, also from a finding of the check. A partial netlist can be listed, with its missing values marked. CSV download.
+- **Design comparison**: the editor against a saved design, a record or an example. Shows parts added, removed and changed, pins moved between nets, sensor, board and firmware changes, and the findings that appear or go away.
+- **Measurements in CSV**: a template with the test points and their bands, and the filled file (commas, semicolons or tabs) read by the same evaluator as readings typed by hand.
 - **KiCad netlist import** (.net, S-expression exports from KiCad 6–8): components by library symbol, resistor and capacitor values and tolerances from the value field, thermistor beta from `10k B3950`, ESP32/Uno/Pico pins from pin functions (`IO34` → `GPIO34`) and regulators by part. Supply details are provided explicitly. The imported design contains components and nets, with questions for details the importer could not infer.
+- **Attached enclosures**: a 3D model and its thermal study stay linked to the record of the design they were made for. Shannon checks that the board fits in the model and that the study used that same geometry revision, and shows its temperatures.
 - **Records** of completed checks, sensor studies and measurement evaluations with the exact input design. Measurement records also keep the readings.
 
 Worked example included: a machine temperature node (ESP32, 10k NTC divider on GPIO34, AMS1117 from USB 5 V, status LED) that checks clean. With the example's tolerances, the model meets ±2.5 °C from 10 to 84 °C within the full −20 to 120 °C range. Reference points are an ice bath, room temperature with a reference thermometer, and boiling water. The checks catch three broken variants (wrong firmware pin, divider fed from 5 V, LED on an input-only pin).
@@ -55,7 +60,15 @@ Use `python -m shannon --port PORT` to change the loopback port. Set `SHANNON_DA
 | POST | `/api/measurements` | `{design, readings: [{value, codes}], noise_lsb}` → verdicts and test plan. A reading can also use a single `code`. The default noise allowance is 4 LSB. |
 | POST | `/api/enclosure` | `{design, wall, clearance, cable_hole}` → Vulcan CAD specs. Optional dimensions default to 2, 1.5 and 6 mm, respectively. |
 | POST | `/api/import/kicad` | `{netlist, name, supplies: [{net, voltage, tolerance, max_ma}]}` → design, status and questions. `name` and `supplies` are optional. |
-| GET | `/api/records?limit=100`, `/api/records/{id}` | saved checks, studies and measurement evaluations |
+| POST | `/api/measurements/template.csv`, `/api/measurements/csv` | template with the test points; `{design, csv_text}` → verdicts of the filled template |
+| GET, POST | `/api/designs` | find by name (`q`); save `{design, name, design_id}`. With `design_id` it adds a revision. |
+| GET, DELETE | `/api/designs/{id}` | a design at its latest or `?revision=`, with its history |
+| POST | `/api/components`, `/api/components.csv` | `{design}` → lines, groups and nets |
+| GET | `/api/components/{part}` | saved designs that use the part, with the references |
+| POST | `/api/compare` | `{before, after}`, each one a design or a family address |
+| POST | `/api/designs/{id}/send/parts`, `/send/table`, `/build-enclosure`, `/publish` | send a lot to the workshop, save the table in a project, make the case in 3D and publish in central memory. Also under `/api/records/{id}/…`. |
+| GET | `/api/designs/{id}/deliveries` | what was sent from a design, with its receipts |
+| GET | `/api/records?limit=100`, `/api/records/{id}` | saved checks, studies and measurement evaluations. `DELETE` removes one and `/enclosures` lists its cases. |
 
 For checks, studies, header generation, measurement evaluation and enclosure generation, invalid or incomplete designs return HTTP 422 with details. KiCad import returns its status and questions in the response body.
 
@@ -67,11 +80,13 @@ DC only: no transients, filtering, noise, self-heating of the thermistor or ADC 
 
 `faustus-plugin.json` registers the app as a Faustus plugin. The Hub starts the web application explicitly, on a port that adapts if the default is taken. The panel passes the current circuit draft (including incomplete JSON) and the most recent JSON POST's exact input and result summary. The firmware header download uses a text response. The conversation, model and tools stay in Faustus.
 
-The manifest's `x-knowledge` block tells the family's central memory what this app knows: it writes no kind; it emits no event. See the Hub's docs/KNOWLEDGE.md.
+The manifest's `x-knowledge` block tells the family's central memory what this app knows: it the kinds it writes (`design`, `record`); it emits no event. See the Hub's docs/KNOWLEDGE.md.
 
 The panel uses `GET /api/copilot/info`, `GET /api/copilot/panel.js`, `GET /api/copilot/launcher.js` and `POST /api/copilot/proxy`. The Faustus URL can be set with `SHANNON_FAUSTUS_URL` or the shared `HOARD_FAUSTUS_URL`. The panel relay accepts `HOARD_FAUSTUS_TOKEN` for Faustus authentication.
 
-**Open by address.** Saved records and worked examples have family addresses. Opening one loads its design in the editor and focuses the corresponding record or example. Eligible public records can show related items from central memory using their saved names.
+**Open by address.** Designs, records and worked examples have family addresses. Opening one loads its design in the editor unless you have an unsaved draft there. Each kind of part also has an address (`hoard://shannon/component/resistor-10k-1pct`), the same in every design, so that the inventory recognises its stock. With the locator `design:<id>:<reference>` it opens the design and marks the component in the map. Eligible public records can show related items from central memory using their saved names.
+
+**Deliveries.** `plan_from_parts` takes one line per reference to the workshop, with the quantity and date of the lot. `register_design_table` saves the list in an Atlas project with the design revision. `attach_enclosure` receives the case and the thermal study. If the destination is stopped, the page offers to start it and send. A retry recovers the earlier delivery instead of repeating it.
 
 MCP (stdio, `python -m shannon.mcp_server`) starts no HTTP application.
 
@@ -80,7 +95,12 @@ MCP (stdio, `python -m shannon.mcp_server`) starts no HTTP application.
 | Pure reads (read-only hint, usable in Faustus Plan mode, with no records or files created) | `shannon_examples`, `shannon_parts`, `shannon_firmware_header`, `shannon_enclosure` |
 | Checks, studies and measurement evaluations (save records) | `shannon_check`, `shannon_sensor_study`, `shannon_evaluate_measurements` |
 | KiCad import from a `.net` path or netlist text | `shannon_import_kicad` |
-| Records | `shannon_records` |
+| Records | `shannon_records`, `shannon_delete_record`, `shannon_enclosures` |
+| Designs and components | `shannon_designs`, `shannon_save_design`, `shannon_delete_design`, `shannon_components`, `shannon_component_uses`, `shannon_compare_designs` |
+| Measurements in CSV | `shannon_measurement_template`, `shannon_evaluate_measurements_csv` |
+| Family | `attach_enclosure`, `family_delivery_get`, `shannon_design_choices`, `shannon_project_choices`, `shannon_send_parts`, `shannon_send_table`, `shannon_build_enclosure`, `shannon_deliveries`, `shannon_publish`, `shannon_health` |
+
+The running app serves the same tools at `/api/agent/tools` and `/api/agent/call` for the Hub.
 
 The plugin declares `electronics-wiring-check`, `spec-driven-development` and `verification-loop` in its skills block. Choose skills in the Hub's Skills tab. When the app has local skill copies, MCP names them on connection and offers them as `skill-<slug>` prompts. Use `skills_list` and `skill_read` to list and read them, and `skills_library` and `skills_assign` to search and assign them. `SHANNON_DATA_DIR` can point the MCP skills bridge to a different directory for these copies. `HOARD_SKILLS=0` disables the bridge.
 
@@ -93,7 +113,9 @@ The plugin declares `electronics-wiring-check`, `spec-driven-development` and `v
 | `shannon/firmware.py` | Firmware pin analysis and header generation |
 | `shannon/kicad.py` | KiCad netlist import |
 | `shannon/service.py`, `shannon/app.py`, `shannon/static/` | Service, HTTP API and web page |
-| `shannon/mcp_server.py` | MCP server |
+| `shannon/library.py`, `shannon/bom.py`, `shannon/compare.py` | Design library, component list and comparison |
+| `shannon/handoffs.py` | Deliveries with the other apps |
+| `shannon/mcp_server.py`, `shannon/agent_bridge.py` | MCP server and its HTTP route for the Hub |
 | `shannon/hoard_link/` | Shared Hoard family code |
 | `tests/` | Test suite. Two tests compile generated C99 headers with `gcc` or `cc` and skip when neither command is available. |
 | `docs/` | Research notes (Spanish) |

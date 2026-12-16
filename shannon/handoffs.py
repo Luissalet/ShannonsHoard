@@ -239,15 +239,31 @@ def project_choices(query: str = "") -> dict:
                                      if row.get("id") and row.get("created") is not None]}
 
 
-def _destination(item: dict, wanted: Destination) -> dict:
+def _include(project: dict, app: str) -> None:
+    """Make the receiving app a member of the project, so that it can save its results there."""
+    address = fam_open.parse(project["uri"])
+    if not address or address["app"] != "atlas":
+        return
+    answer = call_tool("atlas", "atlas_project", {"project_id": address["id"]}, timeout_s=6)
+    members = ((answer.get("data") or {}).get("project") or {}).get("members") if answer["ok"] else None
+    if isinstance(members, list) and app not in members:
+        call_tool("atlas", "atlas_project_update", {"project_id": address["id"], "members": [*members, app]}, timeout_s=6)
+
+
+def _destination(item: dict, wanted: Destination, receiver: str | None = None) -> dict:
     if wanted.project:
+        if receiver:
+            _include(plain(wanted.project), receiver)
         return {"project": plain(wanted.project), "scope": wanted.scope or {"sphere": "personal"}}
     made = call_tool("atlas", "atlas_project_create", {
         "name": item["name"], "owner": "shannon", "request_id": f"shannon:{item['kind']}:{item['id']}"}, timeout_s=8)
     row = (made.get("data") or {}).get("project") if made["ok"] else None
     if not row:
         return {"code": made.get("kind") or "project_unavailable"}
-    return {key: value for key, value in _project(row).items() if key != "name"}
+    place = {key: value for key, value in _project(row).items() if key != "name"}
+    if receiver:
+        _include(place["project"], receiver)
+    return place
 
 
 # ---------- sending ----------
@@ -297,7 +313,7 @@ def send_parts(kind: str, key: str, request: LotRequest) -> dict:
     if not parts:
         raise DesignError("the design has no parts to prepare")
     configure()
-    place = _destination(item, request)
+    place = _destination(item, request, "dantzig")
     if "code" in place:
         return failed("", place["code"], True, app="atlas")
     return _send(item, "plan_from_parts", "dantzig", "plan_from_parts", {

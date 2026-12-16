@@ -19,7 +19,7 @@ class Family:
     """The other apps, as the Hub reaches them."""
 
     def __init__(self):
-        self.calls, self.lots, self.stopped, self.lose = [], {}, set(), 0
+        self.calls, self.lots, self.stopped, self.lose, self.members = [], {}, set(), 0, ["shannon"]
 
     def __call__(self, app_id, tool, args=None, *, timeout_s=120.0):
         self.calls.append((app_id, tool, args))
@@ -45,6 +45,13 @@ class Family:
 
     def atlas_project_create(self, args):
         return {"ok": True, "project": {"id": "made", "name": args["name"], "created": 5, "sphere": "personal"}}
+
+    def atlas_project(self, args):
+        return {"ok": True, "project": {"id": args["project_id"], "members": self.members}}
+
+    def atlas_project_update(self, args):
+        self.members = args["members"]
+        return {"ok": True}
 
     def atlas_file_upload(self, args):
         self.table = base64.b64decode(args["data"])
@@ -143,6 +150,7 @@ def test_parts_go_to_the_workshop_line_by_line(client, family):
     sent = next(args for app_id, tool, args in family.calls if tool == "plan_from_parts")
     parts = {part["line_id"]: part for part in sent["payload"]["parts"]}
     assert "PS1" not in parts and len(parts) == 9
+    assert family.members == ["shannon", "dantzig"], "the workshop can save its plan in the project"
     assert parts["R1"]["part_ref"] == {"uri": "hoard://shannon/component/resistor-10k-1pct", "revision": "1",
                                        "locator": f"design:{saved['id']}:R1"}
     assert sent["origin"] == {"uri": saved["uri"], "revision": "1"} and sent["payload"]["quantity"] == 3
