@@ -12,6 +12,11 @@ It is not a schematic editor and does not launch KiCad: it reads KiCad's netlist
 
 ## What it does
 
+- **It is checked while you edit**: the wiring map is the main screen. Pick a part to change its value, its tolerance and the net of each pin; add or remove parts. Findings show next to it, in Spanish or English, and mark the part on the map. Check keeps the check as a record.
+- **Questions from other apps**: `shannon_case_fits` measures the room in a case (STL) and says which saved boards fit and with how much to spare; `shannon_firmware_fits` says whether a sketch uses the pins that are wired; `shannon_part_needed` says which designs need a part by its name ("resistor 10k 1%").
+- **Proposed changes**: an agent changes a design with `shannon_edit_design`; in a proposal, each value, pin or part is kept or discarded on its own, and each change leaves its revision.
+- **Things of the family**: Space looks at designs and checks (the map, drawn), they can be taken to other apps, and they export as CSV, SVG, JSON or a Markdown report.
+
 - **Design object** (JSON): components (resistor, capacitor, NTC thermistor, LED, connector, supply, regulator, microcontroller board, generic), nets as `REF.PIN` lists, the sensor chain (element, variable, range, accuracy target, ADC pin), firmware source and board size. Values accept `10k`, `4k7`, `100n`. Missing values (a thermistor without beta, a resistor without value, a supply without voltage) come back as questions.
 - **Boards with real pin capabilities**: ESP32 DevKit v1 (ADC1/ADC2, input-only GPIO34, GPIO35, GPIO36 and GPIO39, strapping pins, 3.6 V limit), Arduino Uno (A0-A5, 5 V logic) and Raspberry Pi Pico (GP26-28 ADC). The built-in regulator presets are AMS1117-3.3, MCP1700-3.3 and LM7805. Custom regulators can specify their output voltage, dropout and current limit.
 - **Connectivity checks**: unknown references or pins, pins on two nets (shorts), single-pin nets, floating passive nets and missing circuit ground. The checks flag unconnected pins on resistors, capacitors, NTC thermistors, LEDs, regulators and power supplies, and check each microcontroller board's ground separately.
@@ -96,7 +101,8 @@ MCP (stdio, `python -m shannon.mcp_server`) starts no HTTP application.
 | Checks, studies and measurement evaluations (save records) | `shannon_check`, `shannon_sensor_study`, `shannon_evaluate_measurements` |
 | KiCad import from a `.net` path or netlist text | `shannon_import_kicad` |
 | Records | `shannon_records`, `shannon_delete_record`, `shannon_enclosures` |
-| Designs and components | `shannon_designs`, `shannon_save_design`, `shannon_delete_design`, `shannon_components`, `shannon_component_uses`, `shannon_compare_designs` |
+| Designs and components | `shannon_designs`, `shannon_save_design`, `shannon_edit_design`, `shannon_delete_design`, `shannon_components`, `shannon_component_uses`, `shannon_compare_designs` |
+| Questions | `shannon_case_fits`, `shannon_firmware_fits`, `shannon_part_needed` |
 | Measurements in CSV | `shannon_measurement_template`, `shannon_evaluate_measurements_csv` |
 | Family | `attach_enclosure`, `family_delivery_get`, `shannon_design_choices`, `shannon_project_choices`, `shannon_send_parts`, `shannon_send_table`, `shannon_build_enclosure`, `shannon_deliveries`, `shannon_publish`, `shannon_health` |
 
@@ -114,6 +120,8 @@ The plugin declares `electronics-wiring-check`, `spec-driven-development` and `v
 | `shannon/kicad.py` | KiCad netlist import |
 | `shannon/service.py`, `shannon/app.py`, `shannon/static/` | Service, HTTP API and web page |
 | `shannon/library.py`, `shannon/bom.py`, `shannon/compare.py` | Design library, component list and comparison |
+| `shannon/asks.py`, `shannon/phrases.py` | Questions from other apps; the findings in Spanish |
+| `shannon/family_materials.py`, `shannon/design_proposals.py` | Things and materials for the family; changes proposed to a design |
 | `shannon/handoffs.py` | Deliveries with the other apps |
 | `shannon/mcp_server.py`, `shannon/agent_bridge.py` | MCP server and its HTTP route for the Hub |
 | `shannon/hoard_link/` | Shared Hoard family code |

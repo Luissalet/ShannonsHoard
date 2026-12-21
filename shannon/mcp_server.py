@@ -4,7 +4,7 @@ from __future__ import annotations
 from mcp.server.mcpserver import MCPServer
 from mcp_types import ToolAnnotations
 
-from . import bom, compare, handoffs, library, service
+from . import asks, bom, compare, handoffs, library, service
 from .design import DesignError
 
 mcp = MCPServer("Shannon's Hoard")
@@ -57,9 +57,10 @@ def shannon_sensor_study(design: dict, samples: int = 2000) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
-def shannon_firmware_header(design: dict) -> dict:
-    """C header with the ADC-code-to-value table that matches the circuit, and its round-trip error."""
-    return service.firmware_header(design)
+def shannon_firmware_header(design: dict | None = None, address: str | None = None) -> dict:
+    """C header with the ADC-code-to-value table that matches the circuit, and its round-trip error. Give a design or the
+    family address of a saved one."""
+    return _guarded(lambda: service.firmware_header(design or compare.resolve({"uri": address})[0]))
 
 
 @mcp.tool()
@@ -132,6 +133,30 @@ def shannon_save_design(design: dict, design_id: str | None = None, name: str | 
     """Save a design in the library without computing anything, complete or not. With design_id, adds a revision to it;
     the same content keeps its revision. Returns the family address and revision."""
     return _guarded(lambda: library.save(design, design_id, name))
+
+
+@mcp.tool()
+def shannon_edit_design(design_id: str, components: list[dict] | None = None, remove: list[str] | None = None, nets: dict | None = None, changes: dict | None = None) -> dict:
+    """Change a saved design and keep the earlier revision. components = [{ref, …only the fields that change}] (a new ref adds the part, null removes a field); remove = refs to take out; nets = {name: ["REF.PIN", …] or null}; changes = other sections (name, sensor, board, firmware). In a proposal each value is a change the person keeps or discards."""
+    return library.edit(design_id, components, remove, nets, changes)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def shannon_case_fits(path: str, name: str = "", clearance: float = 1.0) -> dict:
+    """Say which saved boards fit inside a case (¿cabe mi placa?): measures the room of an STL in mm and compares it with the board size of every saved design."""
+    return asks.case_fits(path, name, clearance)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def shannon_firmware_fits(source: str, name: str = "") -> dict:
+    """Say whether an Arduino-style sketch matches the wiring of a saved design (¿encaja este firmware con mi placa?), and what does not."""
+    return asks.firmware_fits(source, name)
+
+
+@mcp.tool(annotations=ToolAnnotations(readOnlyHint=True, openWorldHint=False))
+def shannon_part_needed(name: str, about: str | None = None) -> dict:
+    """Say which saved designs need a part, by the way a person names it: "resistencia 10k 1 %", "ESP32 DevKit" (¿en qué circuito se usa?). about: the family address of the thing asked about."""
+    return asks.part_uses(name)
 
 
 @mcp.tool()

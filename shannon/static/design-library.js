@@ -17,23 +17,24 @@ export function setupLibrary({ api, design, openDesign, run, tab, workbenchUrl }
     if (current !== turn) return;
     if (!rows) {
       list.replaceChildren(element('p', { class: 'bad' }, t('The designs could not be loaded.')),
-        element('button', { class: 'hoard-btn', type: 'button', onclick: refresh }, t('Retry')));
+        element('button', { class: 'h-btn', type: 'button', onclick: refresh }, t('Retry')));
       return;
     }
     if (!rows.length) {
       list.replaceChildren(element('p', { class: 'muted' }, t(search.value.trim() ? 'No design has that name.' : 'No saved designs yet.')));
       return;
     }
-    list.replaceChildren(element('table', {}, element('thead', {}, element('tr', {}, ...['design', 'components', 'revision', 'saved', ''].map((head) => element('th', {}, t(head))))),
-      element('tbody', {}, ...rows.map((row) => element('tr', {},
-        element('td', {}, element('a', { href: workbenchUrl('design', row.id) }, row.name)), element('td', {}, String(row.components)),
-        element('td', {}, row.revision), element('td', {}, dates.format(new Date(row.updated))),
-        element('td', {}, element('button', { class: 'link', type: 'button', 'aria-label': `${t('Compare with the editor')}: ${row.name}`, onclick: () => compareWith(row) }, t('Compare')), ' ',
-          element('button', { class: 'link', type: 'button', 'aria-label': `${t('Delete')}: ${row.name}`, onclick: async () => {
-            if (!confirm(`${t('Delete this design and all its revisions?')}\n${row.name}`)) return;
-            await api('/api/designs/' + row.id, undefined, false, 'DELETE').catch(() => {});
-            await refresh();
-          } }, t('Delete'))))))));
+    const open = new URLSearchParams(location.search).get('design');
+    list.replaceChildren(...rows.map((row) => element('a', { class: 'h-fila row2', href: workbenchUrl('design', row.id), 'data-hoard-thing': row.uri, 'data-hoard-type': 'design', 'data-hoard-title': row.name, 'aria-current': String(row.id === open) },
+      element('span', {}, row.name), element('small', {}, `${row.components} ${t('components')}, ${dates.format(new Date(row.updated))}`),
+      element('span', { class: 'row-keys' },
+        element('button', { class: 'h-btn h-btn-0 h-btn-s', type: 'button', 'aria-label': `${t('Compare with the editor')}: ${row.name}`, onclick: (event) => { event.preventDefault(); void compareWith(row); } }, t('Compare')),
+        element('button', { class: 'h-btn h-btn-0 h-btn-x h-btn-s', type: 'button', 'aria-label': `${t('Delete')}: ${row.name}`, onclick: (event) => { event.preventDefault(); void remove(row); } }, t('Delete'))))));
+  }
+  async function remove(row) {
+    if (!confirm(`${t('Delete this design and all its revisions?')}\n${row.name}`)) return;
+    await api('/api/designs/' + row.id, undefined, false, 'DELETE').catch(() => {});
+    await refresh();
   }
   let timer;
   search.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(refresh, 200); });
@@ -44,7 +45,7 @@ export function setupLibrary({ api, design, openDesign, run, tab, workbenchUrl }
     const group = (label, rows) => rows.length ? element('optgroup', { label: t(label) }, ...rows) : null;
     target.replaceChildren(...[
       group('Designs', designs.map((row) => element('option', { value: row.uri }, row.name))),
-      group('Records', records.map((row) => element('option', { value: row.uri }, `${row.name || t('Unnamed design')} · ${t(row.kind)} · ${dates.format(new Date(row.created))}`))),
+      group('Records', records.map((row) => element('option', { value: row.uri }, `${row.name || t('Unnamed design')}, ${t(row.kind)}, ${dates.format(new Date(row.created))}`))),
       group('Worked examples', examples.map((row) => element('option', { value: row.uri }, t(row.title)))),
     ].filter(Boolean));
     if (chosen && [...target.options].some((option) => option.value === chosen)) target.value = chosen;
@@ -59,7 +60,7 @@ export function setupLibrary({ api, design, openDesign, run, tab, workbenchUrl }
   const show = (value) => value == null ? '—' : Array.isArray(value) ? value.join(', ') || '—' : typeof value === 'object' ? JSON.stringify(value) : String(value);
   function changes(title, rows, cells, heads) {
     if (!rows.length) return [];
-    return [element('h3', {}, t(title)), element('table', {}, element('tr', {}, ...heads.map((head) => element('th', {}, t(head)))),
+    return [element('h3', {}, t(title)), element('table', { class: 'h-tabla' }, element('tr', {}, ...heads.map((head) => element('th', {}, t(head)))),
       ...rows.map((row) => element('tr', {}, ...cells(row).map((cell) => element('td', {}, show(cell))))))];
   }
   function verdict(side) {
@@ -93,10 +94,9 @@ export function setupLibrary({ api, design, openDesign, run, tab, workbenchUrl }
     box.hidden = false;
     box.replaceChildren(element('h3', { tabindex: '-1' }, answer.uses[0]?.part.description || key),
       answer.uses.length ? element('ul', { class: 'notes' }, ...answer.uses.flatMap((use) => use.refs.map((ref) => element('li', {},
-        element('a', { href: workbenchUrl('design', use.id) + '&component=' + encodeURIComponent(ref) }, `${use.name} · ${ref}`))))) :
+        element('a', { href: workbenchUrl('design', use.id) + '&component=' + encodeURIComponent(ref) }, `${use.name}, ${ref}`))))) :
         element('p', { class: 'muted' }, t('No saved design uses this part.')));
-    tab('designs');
     box.querySelector('h3').focus();
   }
-  return { refresh, choices, partPage, openDesign };
+  return { refresh, choices, compareWith, partPage, openDesign, remove };
 }

@@ -1,5 +1,9 @@
 # Shannon's Hoard — capacidades para Faustus
 
+Preguntas: `shannon_case_fits` (¿cabe mi placa en esta caja?, STL), `shannon_firmware_fits` (¿encaja este programa con mi placa?) y `shannon_part_needed` (¿qué circuito necesita esta pieza?). Contestan con una frase y no guardan nada.
+
+Cambiar un diseño: `shannon_edit_design` con solo lo que cambia (pieza por referencia, red por nombre). Conserva la revisión anterior; en propuesta, cada valor se conserva o se descarta. Los hallazgos llevan `message_es`.
+
 Lecturas MCP declaradas: shannon_examples, shannon_parts, shannon_firmware_header y shannon_enclosure. Devuelven datos o artefactos enmemoria, sin guardar ficheros/registros, y están disponibles en modoPlan. Check, estudio y evaluación de medidas conservan su persistencia. Sin cambios de permisos en Faustus. Conjunto40pruebas positivas y2omitidas por detección específica deGCC/cc.
 
 Integración de familia1988: panel canónico mediante `/api/copilot`, borrador actual y última operación con su entrada exacta. Usa la conversación y los modelos globales de Faustus. Descubrir MCP no arranca HTTP; el Hub dispone de arranque explícito con puerto adaptable. Las herramientas se exponen por MCP stdio y, con la aplicación en marcha, en `/api/agent/tools` y `/api/agent/call`.

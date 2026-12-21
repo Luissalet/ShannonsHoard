@@ -11,11 +11,12 @@ from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import bom, compare, handoffs, library, service
-from .agent_bridge import router as agent_router
+from . import bom, compare, family_materials, handoffs, library, service
+from .agent_bridge import proposals, router as agent_router
 from .design import DesignError
-from .hoard_link import fam_open, fam_related, family
+from .hoard_link import fam_gestures, fam_open, fam_proposals, fam_related, family
 from .hoard_link.copilot import install_copilot
+from .phrases import es
 
 STATIC = pathlib.Path(__file__).resolve().parent / "static"
 app = FastAPI(title="Shannon's Hoard", version=service.VERSION)
@@ -24,6 +25,9 @@ app.include_router(agent_router)
 fam_open.install_fastapi(app)
 # Serve the shared element. Only the record route below can query memory.
 fam_related.install_fastapi(app, scope=lambda _: fam_related.DECLINE)
+family_materials.install(app)
+fam_proposals.install_fastapi(app, proposals)
+fam_gestures.install_fastapi(app, root=STATIC.parent)
 install_copilot(app, "shannon", os.environ.get("SHANNON_DATA", str(STATIC.parents[1] / "data")), app_name="Shannon's Hoard")
 
 
@@ -67,7 +71,8 @@ def _found(fn):
         raise HTTPException(404, "not found") from None
     except DesignError as error:
         raise HTTPException(422, {"status": "needs-input" if error.questions else "invalid", "error": str(error),
-                                  "questions": error.questions}) from None
+                                  "questions": error.questions, "error_es": es(str(error)),
+                                  "questions_es": [es(question) for question in error.questions]}) from None
 
 
 def _ok(res):
@@ -104,9 +109,14 @@ def example(example_id: str):
         raise HTTPException(404, "unknown example")
 
 
+class CheckIn(DesignIn):
+    save: bool = True
+
+
 @app.post("/api/check")
-def check(body: DesignIn):
-    return _ok(service.check(body.design))
+def check(body: CheckIn):
+    """``save: false`` answers without leaving a record: the page checks while the design is being edited."""
+    return _ok(service.check(body.design, body.save))
 
 
 @app.post("/api/sensor")

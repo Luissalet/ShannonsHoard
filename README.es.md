@@ -12,6 +12,11 @@ No es un editor de esquemas ni lanza KiCad: lee la exportación de netlist de Ki
 
 ## Qué hace
 
+- **Se comprueba mientras se edita**: el mapa de conexiones es la pantalla principal. Al elegir una pieza se cambian su valor, su tolerancia y la red de cada patilla, y se añaden o se quitan piezas. Los fallos salen al lado, en español o en inglés, y marcan la pieza en el mapa. «Comprobar» guarda la comprobación como registro.
+- **Preguntas desde otras apps**: `shannon_case_fits` mide el hueco de una caja (STL) y dice qué placas guardadas caben y con cuánta holgura; `shannon_firmware_fits` dice si un programa usa las patillas que están conectadas; `shannon_part_needed` dice qué diseños necesitan una pieza por su nombre («resistencia 10k 1 %»).
+- **Cambios propuestos**: un agente cambia un diseño con `shannon_edit_design`; en propuesta, cada valor, patilla o pieza se conserva o se descarta por separado, y cada cambio deja su revisión.
+- **Cosas de la familia**: diseños y comprobaciones se ven con Espacio (el mapa dibujado), se llevan a otras apps y salen como CSV, SVG, JSON o informe en Markdown.
+
 - **Objeto de diseño** (JSON): componentes (resistencia, condensador, termistor NTC, LED, conector, fuente, regulador, placa con microcontrolador, genérico), redes como listas `REF.PIN`, cadena de sensor (elemento, variable, rango, precisión objetivo, pin ADC), firmware y tamaño de placa. Los valores admiten `10k`, `4k7`, `100n`. Los que faltan (termistor sin beta, resistencia sin valor, fuente sin tensión) vuelven como preguntas.
 - **Placas con las capacidades reales de cada pin**: ESP32 DevKit v1 (ADC1/ADC2, GPIO34, GPIO35, GPIO36 y GPIO39 solo de entrada, pines de arranque y límite de 3,6 V), Arduino Uno (A0-A5, lógica de 5 V) y Raspberry Pi Pico (GP26-28 con ADC). Los reguladores predefinidos son AMS1117-3.3, MCP1700-3.3 y LM7805. Para un regulador personalizado se pueden indicar la tensión de salida, la caída mínima de tensión y el límite de corriente.
 - **Conectividad**: referencias o pines desconocidos, pines en dos redes (cortocircuitos), redes de un solo pin, redes pasivas flotantes y falta de masa del circuito. Se señalan los pines sin conectar de resistencias, condensadores, termistores NTC, LED, reguladores y fuentes de alimentación. La masa de cada placa con microcontrolador se comprueba por separado.
@@ -42,7 +47,7 @@ python -m venv .venv
 .venv\Scripts\python -m pytest
 ```
 
-La interfaz web está en español y en inglés, según el navegador o `?lang=`. Elige un ejemplo, edita el diseño JSON o importa un archivo `.net` y ejecuta la comprobación o el estudio del sensor. Introduce las lecturas de prueba en **Sensor**, descarga `sensor_table.h`, `enclosure.cad.json` y `lid.cad.json` desde **Firmware** y **Enclosure**, y abre los informes guardados desde **Records**.
+La interfaz web está en español y en inglés, según el navegador o `?lang=`. En **Nuevo** hay un diseño vacío, el ejemplo resuelto y la importación de KiCad; un archivo `.net` también se puede soltar en la página. **Sensor** y **Caja** se calculan al abrirlas, **Firmware** genera `sensor_table.h`, **JSON** enseña el diseño entero y **Registros** guarda las comprobaciones.
 
 Usa `python -m shannon --port PORT` para cambiar el puerto local. Define `SHANNON_DATA` para usar un mismo directorio de datos personalizado en HTTP y MCP. El directorio predeterminado es `data/` junto al paquete, con los informes en `records/`.
 
@@ -96,7 +101,8 @@ MCP (stdio, `python -m shannon.mcp_server`) no arranca ninguna aplicación HTTP.
 | Comprobaciones, estudios y evaluaciones de medidas (guardan registros) | `shannon_check`, `shannon_sensor_study`, `shannon_evaluate_measurements` |
 | Importación de KiCad desde la ruta de un `.net` o el texto de la netlist | `shannon_import_kicad` |
 | Registros | `shannon_records`, `shannon_delete_record`, `shannon_enclosures` |
-| Diseños y componentes | `shannon_designs`, `shannon_save_design`, `shannon_delete_design`, `shannon_components`, `shannon_component_uses`, `shannon_compare_designs` |
+| Diseños y componentes | `shannon_designs`, `shannon_save_design`, `shannon_edit_design`, `shannon_delete_design`, `shannon_components`, `shannon_component_uses`, `shannon_compare_designs` |
+| Preguntas | `shannon_case_fits`, `shannon_firmware_fits`, `shannon_part_needed` |
 | Mediciones en CSV | `shannon_measurement_template`, `shannon_evaluate_measurements_csv` |
 | Familia | `attach_enclosure`, `family_delivery_get`, `shannon_design_choices`, `shannon_project_choices`, `shannon_send_parts`, `shannon_send_table`, `shannon_build_enclosure`, `shannon_deliveries`, `shannon_publish`, `shannon_health` |
 
@@ -114,6 +120,8 @@ El plugin declara `electronics-wiring-check`, `spec-driven-development` y `verif
 | `shannon/kicad.py` | Importación de netlist de KiCad |
 | `shannon/service.py`, `shannon/app.py`, `shannon/static/` | Servicio, API HTTP y página web |
 | `shannon/library.py`, `shannon/bom.py`, `shannon/compare.py` | Biblioteca de diseños, lista de componentes y comparación |
+| `shannon/asks.py`, `shannon/phrases.py` | Preguntas de otras apps; los hallazgos en español |
+| `shannon/family_materials.py`, `shannon/design_proposals.py` | Cosas y materiales para la familia; cambios propuestos a un diseño |
 | `shannon/handoffs.py` | Entregas con las demás aplicaciones |
 | `shannon/mcp_server.py`, `shannon/agent_bridge.py` | Servidor MCP y su ruta HTTP para el Hub |
 | `shannon/hoard_link/` | Código compartido de la familia Hoard |

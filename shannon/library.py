@@ -9,6 +9,7 @@ import re
 import sqlite3
 import uuid
 from contextlib import closing, contextmanager
+from contextvars import ContextVar
 
 from . import service
 from .design import DesignError
@@ -47,10 +48,27 @@ def digest(value) -> str:
     return hashlib.sha256(encoded(value).encode("utf-8")).hexdigest()
 
 
+_shared = ContextVar("shannon_shared_connection", default=None)
+
+
+@contextmanager
+def sandbox():
+    """One transaction that every read and write of this module joins; an exception undoes all of it."""
+    with writer() as db:
+        token = _shared.set(db)
+        try:
+            yield db
+        finally:
+            _shared.reset(token)
+
+
 @contextmanager
 def writer():
+    if _shared.get() is not None:
+        yield _shared.get()
+        return
     path().parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(path(), timeout=15, isolation_level=None)) as db:
+    with closing(sqlite3.connect(path(), timeout=15, isolation_level=None, check_same_thread=False)) as db:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys=ON")
         db.executescript(SCHEMA)
@@ -64,6 +82,8 @@ def writer():
 
 
 def rows(query: str, arguments=()) -> list[sqlite3.Row]:
+    if _shared.get() is not None:
+        return _shared.get().execute(query, arguments).fetchall()
     if not path().is_file():
         return []
     with closing(sqlite3.connect(path(), timeout=15)) as db:
@@ -135,6 +155,27 @@ def save(content: dict, design_id: str | None = None, name: str | None = None) -
         if last is None or last["digest"] != mark:
             db.execute("INSERT INTO design_revisions VALUES (?,?,?,?,?)", (design_id, revision, stamp, mark, body))
     return design(design_id)
+
+
+def edit(design_id: str, components: list[dict] | None = None, remove: list[str] | None = None, nets: dict | None = None, changes: dict | None = None) -> dict:
+    """Change parts by reference (only the fields given; ``None`` removes a field), nets by name and other sections of a saved design."""
+    content = json.loads(json.dumps(design(design_id)["design"]))
+    parts = {str(part.get("ref")): part for part in content["components"]}
+    gone = {str(ref) for ref in remove or []}
+    for change in components or []:
+        ref = str(change.get("ref") or "")
+        if not ref:
+            raise DesignError("component refs must be unique and non-empty (got '')")
+        merged = {**parts.get(ref, {}), **change}
+        parts[ref] = {key: value for key, value in merged.items() if value is not None}
+    content["components"] = [part for ref, part in parts.items() if ref not in gone]
+    wires = {**(content.get("nets") or {}), **(nets or {})}
+    content["nets"] = {name: [pin for pin in pins if str(pin).rpartition(".")[0] not in gone] for name, pins in wires.items() if pins is not None}
+    for section, value in (changes or {}).items():
+        if section in ("components", "nets"):
+            continue
+        content[section] = {**content[section], **value} if isinstance(value, dict) and isinstance(content.get(section), dict) else value
+    return save(content, design_id)
 
 
 def delete(design_id: str) -> dict:

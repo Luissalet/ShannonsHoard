@@ -14,6 +14,7 @@ import uuid
 
 from . import analysis, examples, kicad
 from .design import DesignError, validate
+from .phrases import es
 from .hoard_link.atomic import write_text_atomic
 from .parts import MCUS, REGULATORS
 
@@ -48,7 +49,8 @@ def _guard(fn):
     try:
         return fn()
     except DesignError as e:
-        return {"status": "needs-input" if e.questions else "invalid", "error": str(e), "questions": e.questions}
+        return {"status": "needs-input" if e.questions else "invalid", "error": str(e), "questions": e.questions,
+                "error_es": es(str(e)), "questions_es": [es(question) for question in e.questions]}
 
 
 def parts():
@@ -88,6 +90,7 @@ def check(design: dict, save: bool = True):
         f, fwrep = analysis.firmware_checks(d)
         issues += f
         errors = [i for i in issues if i["level"] == "error"]
+        issues = [{**i, "message_es": es(i["message"])} for i in issues]
         out = {"status": "checked", "verdict": "errors" if errors else ("warnings" if issues else "clean"),
                "errors": len(errors), "warnings": len(issues) - len(errors), "issues": issues,
                "operating_point": rep.get("operating_point"), "power": rep.get("power"), "leds": rep.get("leds"),
