@@ -38,13 +38,26 @@ El ejemplo incluido es un nodo de temperatura de máquina (ESP32, divisor con NT
 
 ## Cómo ejecutarlo
 
-Requiere Python 3.11 o superior. El extra `test` instala las dependencias de las pruebas.
+Requiere Python 3.11 o superior. Para las pruebas, instala `".[test]"` y ejecuta `python -m pytest`.
 
-```
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/ShannonsHoard.git
+cd ShannonsHoard
 python -m venv .venv
-.venv\Scripts\pip install -e .[test]
-.venv\Scripts\python -m shannon            # http://127.0.0.1:5245
-.venv\Scripts\python -m pytest
+.venv\Scripts\python -m pip install -e .
+.venv\Scripts\python -m shannon   # http://127.0.0.1:5245
+```
+
+Linux y macOS:
+
+```sh
+git clone https://github.com/Luissalet/ShannonsHoard.git
+cd ShannonsHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m shannon   # http://127.0.0.1:5245
 ```
 
 La interfaz web está en español y en inglés, según el navegador o `?lang=`. En **Nuevo** hay un diseño vacío, el ejemplo resuelto y la importación de KiCad; un archivo `.net` también se puede soltar en la página. **Sensor** y **Caja** se calculan al abrirlas, **Firmware** genera `sensor_table.h`, **JSON** enseña el diseño entero y **Registros** guarda las comprobaciones.

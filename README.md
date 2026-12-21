@@ -38,13 +38,26 @@ Worked example included: a machine temperature node (ESP32, 10k NTC divider on G
 
 ## Run
 
-Requires Python 3.11 or later. The `test` extra installs the test dependencies.
+Requires Python 3.11 or later. For the tests, install `".[test]"` and run `python -m pytest`.
 
-```
+Windows:
+
+```powershell
+git clone https://github.com/Luissalet/ShannonsHoard.git
+cd ShannonsHoard
 python -m venv .venv
-.venv\Scripts\pip install -e .[test]
-.venv\Scripts\python -m shannon            # http://127.0.0.1:5245
-.venv\Scripts\python -m pytest
+.venv\Scripts\python -m pip install -e .
+.venv\Scripts\python -m shannon   # http://127.0.0.1:5245
+```
+
+Linux and macOS:
+
+```sh
+git clone https://github.com/Luissalet/ShannonsHoard.git
+cd ShannonsHoard
+python3 -m venv .venv
+.venv/bin/python -m pip install -e .
+.venv/bin/python -m shannon   # http://127.0.0.1:5245
 ```
 
 The web workbench is in English. Choose an example, edit the JSON design or import a `.net` file, then run a check or sensor study. Use the Sensor tab to enter test readings, the Firmware and Enclosure tabs to download `sensor_table.h`, `enclosure.cad.json` and `lid.cad.json`, and the Records tab to open saved reports.
