@@ -54,6 +54,7 @@
   },
   "notes": "Integrated in main. Explicit startup only; MCP discovery starts no HTTP app. The canonical family copilot relays the conversation to Faustus; no separate model or loop.",
   "x-family": {
+    "hosted": true,
     "handoffs": [
       {"v": 1, "tool": "attach_enclosure", "accepts": ["vulcan/model", "maxwell/record"], "result_kind": "shannon/record"}
     ],
