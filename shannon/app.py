@@ -27,6 +27,7 @@ fam_open.install_fastapi(app)
 fam_related.install_fastapi(app, scope=lambda _: fam_related.DECLINE)
 family_materials.install(app)
 fam_proposals.install_fastapi(app, proposals)
+handoffs.configure()  # the page reaches the Hub with this token from its first request
 fam_gestures.install_fastapi(app, root=STATIC.parent)
 install_copilot(app, "shannon", os.environ.get("SHANNON_DATA", str(STATIC.parents[1] / "data")), app_name="Shannon's Hoard")
 
