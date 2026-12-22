@@ -52,6 +52,20 @@ def test_copilot_info_uses_published_destination_without_discovery(monkeypatch):
         assert "/api/copilot/info?recheck=1" in launcher.text
 
 
+def test_several_edits_of_a_design_at_once_all_stay():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from shannon import library
+
+    key = library.save(examples.get(), None, "Prueba")["id"]
+    refs = [part["ref"] for part in library.design(key)["design"]["components"]]
+    with ThreadPoolExecutor(6) as pool:
+        list(pool.map(lambda ref: library.edit(key, components=[{"ref": ref, "label": f"pieza {ref}"}]), refs))
+    saved = library.design(key)
+    assert [part["label"] for part in saved["design"]["components"]] == [f"pieza {ref}" for ref in refs]
+    assert saved["revision"] == str(len(refs) + 1)
+
+
 @pytest.mark.parametrize("step", [6, 200])
 def test_sensor_study_includes_both_range_endpoints(step):
     from shannon.app import app

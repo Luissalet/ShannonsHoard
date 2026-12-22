@@ -158,7 +158,13 @@ def save(content: dict, design_id: str | None = None, name: str | None = None) -
 
 
 def edit(design_id: str, components: list[dict] | None = None, remove: list[str] | None = None, nets: dict | None = None, changes: dict | None = None) -> dict:
-    """Change parts by reference (only the fields given; ``None`` removes a field), nets by name and other sections of a saved design."""
+    """Change parts by reference (only the fields given; ``None`` removes a field), nets by name and other sections of a saved design.
+    Read and written with nobody writing in between, so several at once all stay."""
+    with sandbox():
+        return _edit(design_id, components, remove, nets, changes)
+
+
+def _edit(design_id, components, remove, nets, changes) -> dict:
     content = json.loads(json.dumps(design(design_id)["design"]))
     parts = {str(part.get("ref")): part for part in content["components"]}
     gone = {str(ref) for ref in remove or []}
