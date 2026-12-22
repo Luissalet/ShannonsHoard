@@ -285,7 +285,7 @@ const sensorStudy = () => run(t('Sensor study'), async () => {
     showMeasurements(await api('/api/measurements/csv', { design: studiedDesign, csv_text: await event.target.files[0].text() }))));
   function showMeasurements(m) {
     $('#measure-result').innerHTML = `<table><tr><th>${t('point')}</th><th>${t('mean code')}</th><th>${t('spread')}</th><th>${t('band')}</th><th></th></tr>${m.results.map((x) => `<tr><td>${fmt(x.value)}${u}</td><td>${fmt(x.mean_code, 5)}</td><td>${esc(x.spread)}</td><td>${x.band ? x.band.join('–') : ''}</td><td class="${x.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(x.verdict === 'rail' ? 'rail reading' : x.verdict))}</td></tr>`).join('')}</table>
-      <p>${t('Overall:')} <b class="${m.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(m.verdict))}</b>${m.monotonic ? '' : ' · ' + t('readings are not monotonic with the reference')}</p><p class="muted">${recordLink(m.record_id)}</p>`;
+      <p>${t('Overall:')} <b class="${m.verdict === 'pass' ? 'ok' : 'bad'}">${esc(t(m.verdict))}</b>${m.monotonic ? '' : ', ' + t('readings are not monotonic with the reference')}</p><p class="muted">${recordLink(m.record_id)}</p>`;
   }
 });
 
