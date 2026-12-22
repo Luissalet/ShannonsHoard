@@ -28,7 +28,7 @@ const spanish = {
   "Press Enclosure.": "Pulsa Caja.",
   "Loading…": "Cargando…",
   "Missing information": "Falta información",
-  "Not valid": "Datos no válidos",
+  "Not valid": "Datos inválidos",
   "Check": "Comprobación",
   "Import": "Importación",
   "Evaluation": "Evaluación",
@@ -172,9 +172,9 @@ const spanish = {
   "Your draft is still in the editor.": "Tu borrador sigue en el editor.",
   "Load this design in the editor": "Cargar este diseño en el editor",
   "Publish": "Publicar",
-  "Delete": "Eliminar",
-  "Delete this record?": "¿Eliminar este registro?",
-  "Delete this design and all its revisions?": "¿Eliminar este diseño y todas sus revisiones?",
+  "Delete": "Borrar",
+  "Delete this record?": "¿Borrar este registro?",
+  "Delete this design and all its revisions?": "¿Borrar este diseño y todas sus revisiones?",
   "Publishing…": "Publicando…",
   "Published in central memory.": "Publicado en la memoria central.",
   "Private item: it is not published.": "Elemento privado: no se publica.",
@@ -265,78 +265,17 @@ const spanish = {
   "No saved design uses this part.": "Ningún diseño guardado usa esta pieza.",
   "Download the template": "Descargar la plantilla",
   "Or open the filled CSV": "O abre el CSV rellenado",
-  "Template": "Plantilla",
-  "Findings": "Hallazgos",
-  "New design": "Diseño nuevo",
-  "Empty": "Vacío",
-  "Example": "Ejemplo",
-  "Supply net": "Red que alimenta",
-  "Lists": "Listas",
-  "Wiring": "Conexiones",
-  "Saves the check as a record": "Guarda la comprobación como registro",
-  "Generate the sensor table": "Generar la tabla del sensor",
-  "Firmware source": "Código del firmware",
-  "Voltages at": "Tensiones a",
-  "Use": "Uso",
-  "Meets": "Cumple",
-  "Never meets": "No cumple en ningún punto",
-  "over the whole range": "en todo el rango",
-  "from": "de",
-  "to": "a",
-  "points": "puntos",
-  "temperature": "temperatura",
-  "ice bath": "baño de hielo",
-  "reference thermometer at room temperature": "termómetro de referencia a temperatura ambiente",
-  "boiling water (correct for altitude)": "agua hirviendo, corregida por la altitud",
-  "reference thermometer": "termómetro de referencia",
-  "Bands come from the tolerances of this circuit": "Las bandas salen de las tolerancias de este circuito. Una lectura fuera apunta al cableado, a una pieza o a la referencia, no a que haya que recalibrar.",
-  "Width": "Ancho",
-  "Depth": "Fondo",
-  "Tallest part": "Pieza más alta",
-  "The specification": "La especificación",
-  "not connected": "sin conectar",
-  "new net\u2026": "red nueva…",
-  "Name of the new net": "Nombre de la red nueva",
-  "Copy part address": "Copiar dirección",
-  "Where it is used": "Dónde se usa",
-  "Remove": "Quitar",
-  "Choose one": "Elegir",
-  "Add a component": "Añadir componente",
-  "field_value": "Valor",
-  "field_tolerance": "Tolerancia, %",
-  "field_label": "Etiqueta",
-  "field_r25": "A 25 °C",
-  "field_beta": "Beta",
-  "field_beta_tolerance": "Tol. de beta, %",
-  "field_vf": "Caída, V",
-  "field_voltage": "Tensión, V",
-  "field_max_ma": "Límite, mA",
-  "field_part": "Modelo",
-  "field_vout": "Salida, V",
-  "field_dropout": "Caída mínima, V",
-  "kind_resistor": "Resistencia",
-  "kind_capacitor": "Condensador",
-  "kind_ntc": "Termistor",
-  "kind_led": "LED",
-  "kind_source": "Fuente",
-  "kind_regulator": "Regulador",
-  "kind_mcu": "Microcontrolador",
-  "kind_connector": "Conector",
-  "kind_generic": "Otro",
-  "Save it": "Guardar",
-  "Check it": "Comprobar",
-  "New": "Nuevo"
+  "Template": "Plantilla"
 };
 
 const preferred = new URLSearchParams(location.search).get('lang') || navigator.language;
 export const lang = /^es(?:-|$)/i.test(preferred) ? 'es' : 'en';
-const names = {"Save it": "Save", "Check it": "Check", "field_value": "Value", "field_tolerance": "Tolerance, %", "field_label": "Label", "field_r25": "At 25 °C", "field_beta": "Beta", "field_beta_tolerance": "Beta tol., %", "field_vf": "Drop, V", "field_voltage": "Voltage, V", "field_max_ma": "Limit, mA", "field_part": "Model", "field_vout": "Output, V", "field_dropout": "Dropout, V", "kind_resistor": "Resistor", "kind_capacitor": "Capacitor", "kind_ntc": "Thermistor", "kind_led": "LED", "kind_source": "Supply", "kind_regulator": "Regulator", "kind_mcu": "Microcontroller", "kind_connector": "Connector", "kind_generic": "Other"};
-export const t = (message) => (lang === 'es' ? spanish[message] : names[message]) ?? message;
+export const t = (message) => lang === 'es' ? spanish[message] ?? message : message;
 
 document.documentElement.lang = lang;
 for (const node of document.querySelectorAll('[data-copy]')) node.textContent = t(node.textContent.trim());
-for (const node of document.querySelectorAll('[placeholder], [aria-label], [title]')) {
-  for (const attr of ['placeholder', 'aria-label', 'title']) {
+for (const node of document.querySelectorAll('[placeholder], [aria-label]')) {
+  for (const attr of ['placeholder', 'aria-label']) {
     if (node.hasAttribute(attr)) node.setAttribute(attr, t(node.getAttribute(attr)));
   }
 }
