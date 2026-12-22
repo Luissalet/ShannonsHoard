@@ -106,7 +106,7 @@ El panel usa `GET /api/copilot/info`, `GET /api/copilot/panel.js`, `GET /api/cop
 
 **Entregas.** `plan_from_parts` lleva al taller una línea por referencia, con la cantidad y la fecha del lote. `register_design_table` guarda la lista en un proyecto de Atlas con la revisión del diseño. `attach_enclosure` recibe la caja y el estudio térmico. Si el destino está parado, la página ofrece arrancarlo y enviar. Un reintento recupera la entrega anterior en lugar de duplicarla.
 
-MCP (stdio, `python -m shannon.mcp_server`) no arranca ninguna aplicación HTTP.
+MCP (stdio, `python -m shannon.mcp_server`) no arranca ninguna aplicación HTTP. Una llamada va a la app si está abierta y se contesta ahí mismo si está cerrada; en los dos casos queda en su historial, se puede deshacer, y un agente que solo propone deja una propuesta.
 
 | Grupo | Herramientas |
 | --- | --- |

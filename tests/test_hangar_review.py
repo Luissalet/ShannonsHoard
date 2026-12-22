@@ -109,7 +109,8 @@ async def test_ground_and_cascade_checks_through_real_mcp(tmp_path):
             await session.initialize()
             expected = await mcp.list_tools()
             actual = (await session.list_tools()).tools
-            assert sorted(actual, key=lambda t: t.name) == sorted(expected, key=lambda t: t.name)
+            named = {t.name: t for t in actual}      # and the ones to propose, which only the app's route has
+            assert all((named[t.name].description, named[t.name].input_schema) == (t.description, t.input_schema) for t in expected)
             assert not root.exists()
             design = examples.get()
             design["nets"]["GND"].remove("U1.GND")
