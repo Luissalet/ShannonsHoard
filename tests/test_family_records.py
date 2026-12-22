@@ -54,7 +54,7 @@ def test_recall_uses_only_the_saved_title_and_fixed_scope(family_app, monkeypatc
     assert body["apps"] == [{"app": "another", "name": "<b>Another app</b>"}]
     assert calls == [("Invented thermistor prototype", {
         "scope": {"sphere": "personal"}, "limit": 14, "granularity": "passage",
-        "per_document": 1, "timeout_s": 4.0,
+        "per_document": 1, "timeout_s": 12.0,
     })]
     assert family_app.get(path).json()["items"] == body["items"]
     assert len(calls) == 1
