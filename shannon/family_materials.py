@@ -90,7 +90,7 @@ def _drawing(design, key):
 
 
 def _facts(*rows):
-    return fm.facts([{"label": {"es": spanish, "en": english}, "value": str(value)} for spanish, english, value in rows if value not in (None, "")])
+    return fm.facts([((spanish, english), value) for spanish, english, value in rows])
 
 
 def _load(ref):
