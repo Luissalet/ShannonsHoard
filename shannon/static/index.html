@@ -684,7 +684,7 @@ async function loadRecords() {
     const kind = $('#records-kind').value;
     const records = everything.filter((record) => (!kind || record.kind === kind) && words.every((word) => recordTitle(record).toLocaleLowerCase().includes(word))).slice(0, 60);
     $('#records-filter').hidden = !everything.length;
-    list.innerHTML = records.length ? `<table><thead><tr><th>${t('design')}</th><th>${t('kind')}</th><th>${t('when')}</th></tr></thead><tbody>${records.map((record) => `<tr><td><a href="${esc(recordHref(record.id))}">${esc(recordTitle(record))}</a></td><td>${esc(t(record.kind))}</td><td>${esc(savedDate(record.created))}</td></tr>`).join('')}</tbody></table>` :
+    list.innerHTML = records.length ? `<table><thead><tr><th>${t('design')}</th><th>${t('kind')}</th><th>${t('when')}</th></tr></thead><tbody>${records.map((record) => `<tr tabindex="0" data-hoard-thing="${esc(record.uri)}" data-hoard-type="document" data-hoard-title="${esc(recordTitle(record))}"><td><a href="${esc(recordHref(record.id))}">${esc(recordTitle(record))}</a></td><td>${esc(t(record.kind))}</td><td>${esc(savedDate(record.created))}</td></tr>`).join('')}</tbody></table>` :
       `<p class="muted">${t(everything.length ? 'No record matches the filter.' : 'No saved checks yet.')}</p>`;
   } catch {
     list.innerHTML = `<p class="bad" role="alert">${t('The records could not be loaded.')}</p>`;

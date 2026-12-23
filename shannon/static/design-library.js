@@ -25,7 +25,7 @@ export function setupLibrary({ api, design, openDesign, run, tab, workbenchUrl }
       return;
     }
     list.replaceChildren(element('table', {}, element('thead', {}, element('tr', {}, ...['design', 'components', 'revision', 'saved', ''].map((head) => element('th', {}, t(head))))),
-      element('tbody', {}, ...rows.map((row) => element('tr', {},
+      element('tbody', {}, ...rows.map((row) => element('tr', { tabindex: '0', 'data-hoard-thing': row.uri, 'data-hoard-type': 'design', 'data-hoard-title': row.name },
         element('td', {}, element('a', { href: workbenchUrl('design', row.id) }, row.name)), element('td', {}, String(row.components)),
         element('td', {}, row.revision), element('td', {}, dates.format(new Date(row.updated))),
         element('td', {}, element('button', { class: 'link', type: 'button', 'aria-label': `${t('Compare with the editor')}: ${row.name}`, onclick: () => compareWith(row) }, t('Compare')), ' ',
