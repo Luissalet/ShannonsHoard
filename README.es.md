@@ -14,7 +14,7 @@ No es un editor de esquemas ni lanza KiCad: lee la exportación de netlist de Ki
 
 - **Editar desde el mapa de conexiones**: en la pestaña Componentes, al elegir una pieza se cambian su valor, su tolerancia y la red de cada patilla, y se añaden o se quitan piezas; el editor lo refleja. «Comprobar el diseño» lista los fallos, lleva a la pieza en el mapa y guarda la comprobación como registro.
 - **Preguntas desde otras apps**: `shannon_case_fits` mide el hueco de una caja (STL) y dice qué placas guardadas caben y con cuánta holgura; `shannon_firmware_fits` dice si un programa usa las patillas que están conectadas; `shannon_part_needed` dice qué diseños necesitan una pieza por su nombre («resistencia 10k 1 %»).
-- **Cambios propuestos**: un agente cambia un diseño con `shannon_edit_design`; en propuesta, cada valor, patilla o pieza se conserva o se descarta por separado, y cada cambio deja su revisión.
+- **Cambios propuestos**: un agente cambia un diseño con `shannon_edit_design`; en propuesta, cada valor, patilla o pieza se conserva o se descarta por separado en el Hub, en «Cambios propuestos», y cada cambio deja su revisión.
 - **Cosas de la familia**: diseños y comprobaciones se ven con Espacio (el mapa dibujado), se llevan a otras apps y salen como CSV, SVG, JSON o informe en Markdown.
 
 - **Objeto de diseño** (JSON): componentes (resistencia, condensador, termistor NTC, LED, conector, fuente, regulador, placa con microcontrolador, genérico), redes como listas `REF.PIN`, cadena de sensor (elemento, variable, rango, precisión objetivo, pin ADC), firmware y tamaño de placa. Los valores admiten `10k`, `4k7`, `100n`. Los que faltan (termistor sin beta, resistencia sin valor, fuente sin tensión) vuelven como preguntas.
