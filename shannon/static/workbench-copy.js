@@ -1,4 +1,31 @@
 const spanish = {
+  "not connected": "sin conectar",
+  "new net…": "red nueva…",
+  "Name of the new net": "Nombre de la red nueva",
+  "Remove": "Quitar",
+  "Choose one": "Elegir",
+  "Add a component": "Añadir componente",
+  "field_value": "Valor",
+  "field_tolerance": "Tolerancia, %",
+  "field_label": "Etiqueta",
+  "field_r25": "A 25 °C",
+  "field_beta": "Beta",
+  "field_beta_tolerance": "Tol. de beta, %",
+  "field_vf": "Caída, V",
+  "field_voltage": "Tensión, V",
+  "field_max_ma": "Límite, mA",
+  "field_part": "Modelo",
+  "field_vout": "Salida, V",
+  "field_dropout": "Caída mínima, V",
+  "kind_resistor": "Resistencia",
+  "kind_capacitor": "Condensador",
+  "kind_ntc": "Termistor",
+  "kind_led": "LED",
+  "kind_source": "Fuente",
+  "kind_regulator": "Regulador",
+  "kind_mcu": "Microcontrolador",
+  "kind_connector": "Conector",
+  "kind_generic": "Otro",
   "Small electronics: wiring, limits and firmware checked together, sensor accuracy with tolerances, test bands and enclosure": "Electrónica pequeña: cableado, límites y firmware, precisión del sensor con tolerancias, bandas de prueba y caja",
   "Custom design": "Diseño propio",
   "Design": "Diseño",
@@ -270,7 +297,8 @@ const spanish = {
 
 const preferred = new URLSearchParams(location.search).get('lang') || navigator.language;
 export const lang = /^es(?:-|$)/i.test(preferred) ? 'es' : 'en';
-export const t = (message) => lang === 'es' ? spanish[message] ?? message : message;
+const english = {"field_value": "Value", "field_tolerance": "Tolerance, %", "field_label": "Label", "field_r25": "At 25 °C", "field_beta": "Beta", "field_beta_tolerance": "Beta tol., %", "field_vf": "Drop, V", "field_voltage": "Voltage, V", "field_max_ma": "Limit, mA", "field_part": "Model", "field_vout": "Output, V", "field_dropout": "Dropout, V", "kind_resistor": "Resistor", "kind_capacitor": "Capacitor", "kind_ntc": "Thermistor", "kind_led": "LED", "kind_source": "Supply", "kind_regulator": "Regulator", "kind_mcu": "Microcontroller", "kind_connector": "Connector", "kind_generic": "Other"};
+export const t = (message) => (lang === 'es' ? spanish : english)[message] ?? message;
 
 document.documentElement.lang = lang;
 for (const node of document.querySelectorAll('[data-copy]')) node.textContent = t(node.textContent.trim());

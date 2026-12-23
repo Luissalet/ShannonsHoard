@@ -12,7 +12,7 @@ It is not a schematic editor and does not launch KiCad: it reads KiCad's netlist
 
 ## What it does
 
-- **It is checked while you edit**: the wiring map is the main screen. Pick a part to change its value, its tolerance and the net of each pin; add or remove parts. Findings show next to it, in Spanish or English, and mark the part on the map. Check keeps the check as a record.
+- **Edit from the wiring map**: in the Components tab, pick a part to change its value, its tolerance and the net of each pin, or add and remove parts; the editor follows. Check lists the findings, takes you to the part on the map and keeps the check as a record.
 - **Questions from other apps**: `shannon_case_fits` measures the room in a case (STL) and says which saved boards fit and with how much to spare; `shannon_firmware_fits` says whether a sketch uses the pins that are wired; `shannon_part_needed` says which designs need a part by its name ("resistor 10k 1%").
 - **Proposed changes**: an agent changes a design with `shannon_edit_design`; in a proposal, each value, pin or part is kept or discarded on its own, and each change leaves its revision.
 - **Things of the family**: Space looks at designs and checks (the map, drawn), they can be taken to other apps, and they export as CSV, SVG, JSON or a Markdown report.

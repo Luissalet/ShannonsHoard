@@ -83,6 +83,8 @@
   #component-table tr.picked td { background: var(--hoard-elevated); }
   .sending { margin-top: 16px; border-top: 1px solid var(--hoard-border); padding-top: 12px; }
   .sending > summary { cursor: pointer; font-weight: 600; }
+  .row > select.add-part { width: auto; min-height: 34px; }
+  table.pins select { min-width: 90px; }
   .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
   #saved-as { font-size: 12px; color: var(--hoard-text-muted); margin: 8px 0 0; }
   .attached { border: 1px solid var(--hoard-border); border-radius: var(--hoard-radius); padding: 10px 12px; margin: 8px 0; }
@@ -562,7 +564,11 @@ async function openDesign(id) {
     setStatus(t(error.status === 404 ? 'This item is no longer available.' : 'The design could not be loaded.'), 'bad');
   }
 }
-const components = setupComponents({ api, design, download, ensureSaved, fmt, tab });
+const components = setupComponents({ api, design, download, ensureSaved, fmt, tab, write: (content) => {
+  $('#design').value = JSON.stringify(content, null, 2);
+  markCustomDesign();
+  keepDraft(true);
+} });
 const library = setupLibrary({ api, design, openDesign, run, tab, workbenchUrl });
 
 function listLink() {

@@ -12,7 +12,7 @@ No es un editor de esquemas ni lanza KiCad: lee la exportación de netlist de Ki
 
 ## Qué hace
 
-- **Se comprueba mientras se edita**: el mapa de conexiones es la pantalla principal. Al elegir una pieza se cambian su valor, su tolerancia y la red de cada patilla, y se añaden o se quitan piezas. Los fallos salen al lado, en español o en inglés, y marcan la pieza en el mapa. «Comprobar» guarda la comprobación como registro.
+- **Editar desde el mapa de conexiones**: en la pestaña Componentes, al elegir una pieza se cambian su valor, su tolerancia y la red de cada patilla, y se añaden o se quitan piezas; el editor lo refleja. «Comprobar el diseño» lista los fallos, lleva a la pieza en el mapa y guarda la comprobación como registro.
 - **Preguntas desde otras apps**: `shannon_case_fits` mide el hueco de una caja (STL) y dice qué placas guardadas caben y con cuánta holgura; `shannon_firmware_fits` dice si un programa usa las patillas que están conectadas; `shannon_part_needed` dice qué diseños necesitan una pieza por su nombre («resistencia 10k 1 %»).
 - **Cambios propuestos**: un agente cambia un diseño con `shannon_edit_design`; en propuesta, cada valor, patilla o pieza se conserva o se descarta por separado, y cada cambio deja su revisión.
 - **Cosas de la familia**: diseños y comprobaciones se ven con Espacio (el mapa dibujado), se llevan a otras apps y salen como CSV, SVG, JSON o informe en Markdown.
