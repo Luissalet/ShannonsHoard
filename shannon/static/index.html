@@ -15,6 +15,7 @@
   main { display: grid; grid-template-columns: minmax(320px, 440px) minmax(0, 1fr); gap: 18px; padding: 18px 24px; }
   @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); padding: 12px 12px; } }
   section.hoard-card { padding: 14px 16px; margin-bottom: 16px; }
+  section.hoard-card.drop-files { outline: 1px dashed var(--hoard-accent); outline-offset: -4px; }
   h2 { font-family: var(--hoard-font-serif); font-size: 15px; letter-spacing: .02em; margin: 0 0 10px; color: var(--hoard-accent); }
   h3 { font-size: 13px; margin: 16px 0 6px; color: var(--hoard-text-muted); font-weight: 600; }
   label { display: block; font-size: 12px; color: var(--hoard-text-dim); margin: 10px 0 4px; }
@@ -425,6 +426,25 @@ $('#btn-enclosure').addEventListener('click', () => run(t('Enclosure'), async ()
   $('#dl-lid').addEventListener('click', () => download('lid.cad.json', lid, 'application/json'));
   tab('enclosure');
 }));
+
+// A netlist let go anywhere on the page is imported with the supply written in the import card, if any.
+addEventListener('dragover', (event) => {
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  $('#net-file').closest('.hoard-card').classList.add('drop-files');
+});
+addEventListener('dragleave', (event) => { if (!event.relatedTarget) $('#net-file').closest('.hoard-card').classList.remove('drop-files'); });
+addEventListener('drop', (event) => {
+  $('#net-file').closest('.hoard-card').classList.remove('drop-files');
+  if (!event.dataTransfer.types.includes('Files')) return;
+  event.preventDefault();
+  const file = [...event.dataTransfer.files].find((item) => /\.net$/i.test(item.name));
+  if (!file) return;
+  const box = new DataTransfer();
+  box.items.add(file);
+  $('#net-file').files = box.files;
+  $('#btn-import').click();
+});
 
 $('#btn-import').addEventListener('click', () => run(t('Import'), async () => {
   const f = $('#net-file').files[0];

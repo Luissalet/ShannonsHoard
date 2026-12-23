@@ -31,6 +31,7 @@ It is not a schematic editor and does not launch KiCad: it reads KiCad's netlist
 - **Design comparison**: the editor against a saved design, a record or an example. Shows parts added, removed and changed, pins moved between nets, sensor, board and firmware changes, and the findings that appear or go away.
 - **Measurements in CSV**: a template with the test points and their bands, and the filled file (commas, semicolons or tabs) read by the same evaluator as readings typed by hand.
 - **KiCad netlist import** (.net, S-expression exports from KiCad 6–8): components by library symbol, resistor and capacitor values and tolerances from the value field, thermistor beta from `10k B3950`, ESP32/Uno/Pico pins from pin functions (`IO34` → `GPIO34`) and regulators by part. Supply details are provided explicitly. The imported design contains components and nets, with questions for details the importer could not infer.
+- **Drop a netlist**: a `.net` file dropped anywhere on the workbench is imported with the supply written in the import card.
 - **Attached enclosures**: a 3D model and its thermal study stay linked to the record of the design they were made for. Shannon checks that the board fits in the model and that the study used that same geometry revision, and shows its temperatures.
 - **Records** of completed checks, sensor studies and measurement evaluations with the exact input design. Measurement records also keep the readings.
 
