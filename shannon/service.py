@@ -96,7 +96,7 @@ def check(design: dict, save: bool = True):
                "operating_point": rep.get("operating_point"), "power": rep.get("power"), "leds": rep.get("leds"),
                "firmware": {"uses": fwrep["parsed"]["uses"], "wifi": fwrep["parsed"]["wifi"],
                             "adc_resolution": fwrep["parsed"]["adc_resolution"]} if fwrep else None,
-               "assumptions": assumptions(d)}
+               "assumptions": assumptions(d), "assumptions_es": [es(a) for a in assumptions(d)]}
         if save:
             out["record_id"] = save_record("check", design, out)
             out["record_uri"] = record_uri(out["record_id"])
@@ -111,6 +111,7 @@ def sensor(design: dict, samples: int = 2000, seed: int = 7, save: bool = True):
             raise DesignError("samples must be between 100 and 20000")
         ch = analysis.sensor_chain(d, samples, seed)
         ch["test_plan"] = analysis.test_plan(d, ch)
+        ch["test_plan"]["note_es"] = es(ch["test_plan"]["note"])
         ch["status"] = "solved"
         ch["assumptions"] = assumptions(d)
         if save:
@@ -200,7 +201,7 @@ def enclosure(design: dict, wall: float = 2.0, clearance: float = 1.5, cable_hol
     def go():
         d = validate(design)
         out = analysis.enclosure_spec(d, None, wall, clearance, cable_hole)
-        out["status"] = "ok"
+        out["status"], out["note_es"] = "ok", es(out["note"])
         return out
     return _guard(go)
 

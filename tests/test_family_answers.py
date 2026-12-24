@@ -109,3 +109,13 @@ def test_things_have_a_drawing_a_list_and_a_report():
     assert b"<svg" in client.get(view["blocks"][0]["src"]).content
     text = client.get("/api/family/material", params={"uri": record["record_uri"], "type": "text/markdown"}).json()["text"]
     assert "analogRead lee" in text or "el firmware" in text
+
+
+def test_the_workbench_gets_the_notes_in_spanish_too():
+    from shannon import examples, service
+    design = examples.get(None)
+    design = design.get("design", design)
+    checked = service.check(design, save=False)
+    assert checked["assumptions_es"][0].startswith("Modelo en continua")
+    assert service.sensor(design, save=False)["test_plan"]["note_es"].startswith("Las bandas")
+    assert service.enclosure(design)["note_es"].startswith("Caja abierta")

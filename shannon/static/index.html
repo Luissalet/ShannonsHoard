@@ -210,6 +210,8 @@ function workbenchUrl(key, value) {
   return '/?' + next;
 }
 
+// The findings come in English with their Spanish reading beside them.
+const said = (en, es) => lang === 'es' && es ? esc(es) : `<span lang="en">${esc(en)}</span>`;
 function setStatus(t, cls = '') { $('#status').className = cls; $('#status').textContent = t; }
 function busy(on) { document.querySelectorAll('button.hoard-btn').forEach((b) => (b.disabled = on)); }
 function design() { try { return JSON.parse($('#design').value); } catch (e) { throw new Error(t('The design is not valid JSON.')); } }
@@ -223,7 +225,7 @@ async function api(path, body, raw = false, method = undefined) {
       verdict: result.verdict, issues: result.issues, power: result.power,
       error: result.error, questions: result.questions };
   }
-  if (!r.ok) { const d = j.detail || j; const e = new Error(d.error || t('The request could not be completed.')); e.status = r.status; e.questions = d.questions || []; throw e; }
+  if (!r.ok) { const d = j.detail || j; const e = new Error(d.error || t('The request could not be completed.')); e.status = r.status; e.questions = d.questions || []; e.es = d.error_es; e.questionsEs = d.questions_es || []; throw e; }
   return j;
 }
 const tabs = [...document.querySelectorAll('.tabs button')];
@@ -255,7 +257,7 @@ for (const [index, button] of tabs.entries()) {
 }
 function showQuestions(e) {
   const q = e.questions || [];
-  $('#questions').innerHTML = `<div class="questions"><b>${t(q.length ? 'Missing information' : 'Not valid')}:</b> <span lang="en">${esc(e.message)}</span>${q.length ? '<ul class="notes" lang="en">' + q.map((x) => `<li>${esc(x)}</li>`).join('') + '</ul>' : ''}</div>`;
+  $('#questions').innerHTML = `<div class="questions"><b>${t(q.length ? 'Missing information' : 'Not valid')}:</b> ${said(e.message, e.es)}${q.length ? '<ul class="notes">' + q.map((x, n) => `<li>${said(x, e.questionsEs?.[n])}</li>`).join('') + '</ul>' : ''}</div>`;
 }
 async function run(label, fn) {
   busy(true); setStatus(label + '…'); $('#questions').innerHTML = '';
@@ -322,9 +324,9 @@ $('#btn-check').addEventListener('click', () => run(t('Check'), async () => {
   const verdictCls = r.verdict === 'clean' ? 'ok' : r.verdict === 'errors' ? 'bad' : 'warn';
   $('#pane-checks').innerHTML = `<div class="stats"><div class="stat"><b class="${verdictCls}">${esc(t(r.verdict))}</b><span>${t('verdict')}</span></div>
     <div class="stat"><b class="${r.errors ? 'bad' : ''}">${r.errors}</b><span>${t('errors')}</span></div><div class="stat"><b class="${r.warnings ? 'warn' : ''}">${r.warnings}</b><span>${t('warnings')}</span></div></div>
-    ${r.issues.length ? `<table style="margin-top:12px"><tr><th>${t('level')}</th><th>${t('check')}</th><th>${t('finding')}</th></tr>${r.issues.map((i) => `<tr><td class="${LEVEL[i.level] || ''}">${esc(t(i.level))}</td><td><code>${esc(i.code)}</code></td><td lang="en">${esc(i.message)}${i.where ? ` <button type="button" class="link" data-where="${esc(i.where)}">${t('Show in the wiring map')}</button>` : ''}</td></tr>`).join('')}</table>` : `<p class="ok">${t('No findings: wiring, limits and firmware agree.')}</p>`}
+    ${r.issues.length ? `<table style="margin-top:12px"><tr><th>${t('level')}</th><th>${t('check')}</th><th>${t('finding')}</th></tr>${r.issues.map((i) => `<tr><td class="${LEVEL[i.level] || ''}">${esc(t(i.level))}</td><td><code>${esc(i.code)}</code></td><td>${said(i.message, i.message_es)}${i.where ? ` <button type="button" class="link" data-where="${esc(i.where)}">${t('Show in the wiring map')}</button>` : ''}</td></tr>`).join('')}</table>` : `<p class="ok">${t('No findings: wiring, limits and firmware agree.')}</p>`}
     ${r.operating_point ? `<h3>${t('Operating point at')} ${fmt(r.operating_point.temperature)} °C</h3><p class="muted" style="margin:0 0 6px">${t('Nets driven only by MCU outputs read 0 V: outputs are not part of the DC model.')}</p><table><tr><th>${t('net')}</th><th>${t('volts')}</th></tr>${Object.entries(r.operating_point.volts).map(([n, v]) => `<tr><td>${esc(n)}</td><td>${fmt(v, 4)} V</td></tr>`).join('')}</table>` : ''}
-    <h3>${t('Assumptions')}</h3><ul class="notes">${r.assumptions.map((a) => `<li lang="en">${esc(a)}</li>`).join('')}</ul><p class="muted">${recordLink(r.record_id)}</p>`;
+    <h3>${t('Assumptions')}</h3><ul class="notes">${r.assumptions.map((a, n) => `<li>${said(a, r.assumptions_es?.[n])}</li>`).join('')}</ul><p class="muted">${recordLink(r.record_id)}</p>`;
   $('#pane-power').innerHTML = r.power ? `<table><tr><th>${t('supply')}</th><th>${t('rail')}</th><th>${t('load')}</th><th>${t('limit')}</th><th>${t('detail')}</th></tr>${r.power.map((p) => `<tr><td>${esc(p.regulator || p.source)}</td><td>${esc(p.rail)}</td><td class="${p.max_ma && p.load_ma > p.max_ma ? 'bad' : ''}">${fmt(p.load_ma)} mA</td><td>${p.max_ma ? fmt(p.max_ma) + ' mA' : '—'}</td><td>${p.regulator ? `${t("input")} ${fmt(p.vin)} V, ${t("dropout")} ${fmt(p.dropout)} V, ${t("dissipates")} ${fmt(p.dissipation_w)} W; ` + (p.loads || []).map(([n, i]) => `${esc(n)} ${fmt(i)} mA`).join(', ') : ''}</td></tr>`).join('')}</table>
     ${r.leds?.length ? `<h3>LEDs</h3><table><tr><th>LED</th><th>${t('resistor')}</th><th>${t('driven by')}</th><th>${t('current')}</th></tr>${r.leds.map((l) => `<tr><td>${esc(l.led)}</td><td>${esc(l.resistor)}</td><td>${esc(l.drive)}</td><td>${fmt(l.current_ma)} mA</td></tr>`).join('')}</table>` : ''}` : `<p class="muted">${t('No power data (fix the connectivity errors first).')}</p>`;
   $('#pane-firmware').innerHTML = r.firmware ? `<h3>${t('Pins used by the firmware')}</h3><table><tr><th>${t('line')}</th><th>${t('call')}</th><th>${t('pin')}</th><th>${t('symbol')}</th></tr>${r.firmware.uses.map((u) => `<tr><td>${fmt(u.line)}</td><td><code>${esc(u.call)}</code></td><td>${esc(u.pin)}</td><td>${esc(u.symbol || '')}</td></tr>`).join('')}</table><p class="muted">${t('Wi-Fi in use:')} ${t(r.firmware.wifi ? 'yes' : 'no')} · ${t('ADC resolution set in code:')} ${esc(r.firmware.adc_resolution ?? t('default'))}</p>` : `<p class="muted">${t('The design has no firmware source.')}</p>`;
@@ -389,7 +391,7 @@ $('#btn-sensor').addEventListener('click', () => run(t('Sensor study'), async ()
     ${r.test_plan.points.map((p, i) => `<tr><td>${fmt(p.value)}${u}</td><td>${esc(p.how)}</td><td>${fmt(p.expected_code)}</td><td>${fmt(p.accept_min)}–${fmt(p.accept_max)}</td><td><input data-reading="${i}" aria-label="${t('readings (codes, comma-separated)')} ${i + 1}" placeholder="${t('e.g. 3150, 3152')}"></td></tr>`).join('')}</table>
     <div class="row"><button class="hoard-btn" id="btn-measure">${t('Evaluate readings')}</button><button class="hoard-btn" id="btn-template">${t('Download the template')}</button></div>
     <label for="measure-file">${t('Or open the filled CSV')}</label><input id="measure-file" type="file" accept=".csv,text/csv"><div id="measure-result"></div>
-    <p class="muted"><span lang="en">${esc(r.test_plan.note)}</span> ${recordLink(r.record_id)}</p>`;
+    <p class="muted">${said(r.test_plan.note, r.test_plan.note_es)} ${recordLink(r.record_id)}</p>`;
   $('#chart').appendChild(chart(r.rows, a?.target, r.unit || ''));
   $('#btn-measure').addEventListener('click', () => run(t('Evaluation'), async () => {
     const readings = r.test_plan.points.map((p, i) => ({ value: p.value, codes: $(`[data-reading="${i}"]`).value.split(/[,\s]+/).filter(Boolean).map(Number) })).filter((x) => x.codes.length);
@@ -420,7 +422,7 @@ $('#btn-enclosure').addEventListener('click', () => run(t('Enclosure'), async ()
   const r = await api('/api/enclosure', { design: design() });
   const box = JSON.stringify(r.enclosure, null, 2), lid = JSON.stringify(r.lid, null, 2);
   $('#pane-enclosure').innerHTML = `<div class="stats"><div class="stat"><b>${r.outer_mm.map((v) => fmt(v)).join(' × ')} mm</b><span>${t('outside')}</span></div><div class="stat"><b>${r.inner_mm.map((v) => fmt(v)).join(' × ')} mm</b><span>${t('inside')}</span></div></div>
-    <p class="muted" lang="en">${esc(r.note)}</p><div class="row"><button class="hoard-btn" id="dl-box">${t('Download enclosure spec')}</button><button class="hoard-btn" id="dl-lid">${t('Download lid spec')}</button></div><pre></pre>`;
+    <p class="muted">${said(r.note, r.note_es)}</p><div class="row"><button class="hoard-btn" id="dl-box">${t('Download enclosure spec')}</button><button class="hoard-btn" id="dl-lid">${t('Download lid spec')}</button></div><pre></pre>`;
   $('#pane-enclosure pre').textContent = box;
   $('#dl-box').addEventListener('click', () => download('enclosure.cad.json', box, 'application/json'));
   $('#dl-lid').addEventListener('click', () => download('lid.cad.json', lid, 'application/json'));
