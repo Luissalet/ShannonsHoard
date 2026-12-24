@@ -292,7 +292,14 @@ const spanish = {
   "No saved design uses this part.": "Ningún diseño guardado usa esta pieza.",
   "Download the template": "Descargar la plantilla",
   "Or open the filled CSV": "O abre el CSV rellenado",
-  "Template": "Plantilla"
+  "Template": "Plantilla",
+  "Empty design": "Diseño vacío",
+  "New design": "Diseño nuevo",
+  "Firmware source": "Código del firmware",
+  "Board width, mm": "Ancho de la placa, mm",
+  "Board depth, mm": "Fondo de la placa, mm",
+  "Tallest part, mm": "Pieza más alta, mm",
+  "Show in the code": "Ver en el código"
 };
 
 const preferred = new URLSearchParams(location.search).get('lang') || navigator.language;

@@ -87,6 +87,9 @@
   .row > select.add-part { width: auto; min-height: 34px; }
   table.pins select { min-width: 90px; }
   .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .box-drawing { display: block; max-width: 100%; height: auto; margin: 12px 0; font-size: 12px; }
+  .box-drawing text { fill: var(--hoard-text-dim); }
+  .box-drawing .shell { fill: var(--hoard-elevated); stroke: var(--hoard-text-dim); } .box-drawing .room { fill: var(--hoard-sunken); } .box-drawing .pcb { fill: var(--hoard-accent); opacity: .55; }
   #saved-as { font-size: 12px; color: var(--hoard-text-muted); margin: 8px 0 0; }
   .attached { border: 1px solid var(--hoard-border); border-radius: var(--hoard-radius); padding: 10px 12px; margin: 8px 0; }
   .attached p { margin: 4px 0; }
@@ -124,6 +127,7 @@
         <button class="hoard-btn" id="btn-save-copy" data-copy hidden>Save a copy</button>
       </div>
       <div id="status" role="status"></div>
+      <hoard-proposal id="design-proposal"></hoard-proposal>
     </section>
     <section class="hoard-card">
       <h2 data-copy>Import from KiCad</h2>
@@ -153,8 +157,19 @@
       <div class="pane" id="pane-components" role="tabpanel" aria-labelledby="tab-components" tabindex="0"></div>
       <div class="pane" id="pane-power" role="tabpanel" aria-labelledby="tab-power" tabindex="0"><p class="muted" data-copy>The power budget appears after a check.</p></div>
       <div class="pane" id="pane-sensor" role="tabpanel" aria-labelledby="tab-sensor" tabindex="0"><p class="muted" data-copy>Run the sensor study.</p></div>
-      <div class="pane" id="pane-firmware" role="tabpanel" aria-labelledby="tab-firmware" tabindex="0"><p class="muted" data-copy>Firmware pin use appears after a check; the lookup table with Firmware table.</p></div>
-      <div class="pane" id="pane-enclosure" role="tabpanel" aria-labelledby="tab-enclosure" tabindex="0"><p class="muted" data-copy>Press Enclosure.</p></div>
+      <div class="pane" id="pane-firmware" role="tabpanel" aria-labelledby="tab-firmware" tabindex="0">
+        <label for="firmware-source" data-copy>Firmware source</label>
+        <textarea id="firmware-source" spellcheck="false" rows="14"></textarea>
+        <div id="firmware-uses"><p class="muted" data-copy>Firmware pin use appears after a check; the lookup table with Firmware table.</p></div>
+      </div>
+      <div class="pane" id="pane-enclosure" role="tabpanel" aria-labelledby="tab-enclosure" tabindex="0">
+        <div class="fields" id="board-size">
+          <label><span data-copy>Board width, mm</span><input name="width_mm" type="number" min="0" step="any"></label>
+          <label><span data-copy>Board depth, mm</span><input name="depth_mm" type="number" min="0" step="any"></label>
+          <label><span data-copy>Tallest part, mm</span><input name="height_mm" type="number" min="0" step="any"></label>
+        </div>
+        <div id="enclosure-out"><p class="muted" data-copy>Press Enclosure.</p></div>
+      </div>
       <div class="pane" id="pane-compare" role="tabpanel" aria-labelledby="tab-compare" tabindex="0">
         <label for="compare-with" data-copy>Compare the editor with</label>
         <select id="compare-with"></select>
@@ -186,6 +201,7 @@
 <script type="module">
 import { lang, t } from '/static/workbench-copy.js';
 import { enhance } from '/api/family/uri-links.js';
+import '/api/family/proposals.js';
 import { arrive, copyAddress, relatedPanel } from '/static/workbench-family.js';
 import { element, refLink, setupComponents } from '/static/components.js';
 import { setupLibrary } from '/static/design-library.js';
@@ -279,6 +295,7 @@ async function loadExamples(linked, loadDefault) {
     const title = (example.variant ? t('Broken: ') : '') + t(example.title);
     select.add(new Option(title, example.id));
   }
+  select.add(new Option(t('Empty design'), 'blank'));
   if (linked !== null && !exampleUris.has(linked)) {
     missingExample();
   } else if (linked !== null || (loadDefault && !$('#design').value && examples.length)) {
@@ -295,6 +312,12 @@ async function pick(id, linked = false) {
   const editor = $('#design');
   const before = editor.value;
   $('#example-actions').hidden = true;
+  if (id === 'blank') {
+    setEditor({ name: t('New design'), components: [{ ref: 'PS1', kind: 'source', voltage: 5, max_ma: 500, label: 'USB' }, { ref: 'U1', kind: 'mcu', part: 'esp32_devkit_v1' }],
+      nets: { '+5V': ['PS1.+', 'U1.VIN'], GND: ['PS1.-', 'U1.GND'] } }, null, true);
+    $('#example').value = '';
+    return components.show({});
+  }
   if (!id) return;
   try {
     const example = await api('/api/examples/' + encodeURIComponent(id));
@@ -314,31 +337,84 @@ function markCustomDesign() {
   $('#example-actions').hidden = true;
 }
 $('#example').addEventListener('change', (event) => pick(event.target.value));
-$('#design').addEventListener('input', () => { markCustomDesign(); keepDraft(true); });
+$('#design').addEventListener('input', () => { markCustomDesign(); keepDraft(true); live(); });
 $('#copy-example').addEventListener('click', () => copyAddress(exampleUris.get($('#example').value), setStatus));
 
 const LEVEL = { error: 'bad', warning: 'warn' };
-$('#btn-check').addEventListener('click', () => run(t('Check'), async () => {
-  const checked = design();
-  const r = await api('/api/check', { design: checked });
+function showCheck(r, checked) {
   const verdictCls = r.verdict === 'clean' ? 'ok' : r.verdict === 'errors' ? 'bad' : 'warn';
   $('#pane-checks').innerHTML = `<div class="stats"><div class="stat"><b class="${verdictCls}">${esc(t(r.verdict))}</b><span>${t('verdict')}</span></div>
     <div class="stat"><b class="${r.errors ? 'bad' : ''}">${r.errors}</b><span>${t('errors')}</span></div><div class="stat"><b class="${r.warnings ? 'warn' : ''}">${r.warnings}</b><span>${t('warnings')}</span></div></div>
     ${r.issues.length ? `<table style="margin-top:12px"><tr><th>${t('level')}</th><th>${t('check')}</th><th>${t('finding')}</th></tr>${r.issues.map((i) => `<tr><td class="${LEVEL[i.level] || ''}">${esc(t(i.level))}</td><td><code>${esc(i.code)}</code></td><td>${said(i.message, i.message_es)}${i.where ? ` <button type="button" class="link" data-where="${esc(i.where)}">${t('Show in the wiring map')}</button>` : ''}</td></tr>`).join('')}</table>` : `<p class="ok">${t('No findings: wiring, limits and firmware agree.')}</p>`}
     ${r.operating_point ? `<h3>${t('Operating point at')} ${fmt(r.operating_point.temperature)} °C</h3><p class="muted" style="margin:0 0 6px">${t('Nets driven only by MCU outputs read 0 V: outputs are not part of the DC model.')}</p><table><tr><th>${t('net')}</th><th>${t('volts')}</th></tr>${Object.entries(r.operating_point.volts).map(([n, v]) => `<tr><td>${esc(n)}</td><td>${fmt(v, 4)} V</td></tr>`).join('')}</table>` : ''}
-    <h3>${t('Assumptions')}</h3><ul class="notes">${r.assumptions.map((a, n) => `<li>${said(a, r.assumptions_es?.[n])}</li>`).join('')}</ul><p class="muted">${recordLink(r.record_id)}</p>`;
+    <h3>${t('Assumptions')}</h3><ul class="notes">${r.assumptions.map((a, n) => `<li>${said(a, r.assumptions_es?.[n])}</li>`).join('')}</ul>${r.record_id ? `<p class="muted">${recordLink(r.record_id)}</p>` : ''}`;
   $('#pane-power').innerHTML = r.power ? `<table><tr><th>${t('supply')}</th><th>${t('rail')}</th><th>${t('load')}</th><th>${t('limit')}</th><th>${t('detail')}</th></tr>${r.power.map((p) => `<tr><td>${esc(p.regulator || p.source)}</td><td>${esc(p.rail)}</td><td class="${p.max_ma && p.load_ma > p.max_ma ? 'bad' : ''}">${fmt(p.load_ma)} mA</td><td>${p.max_ma ? fmt(p.max_ma) + ' mA' : '—'}</td><td>${p.regulator ? `${t("input")} ${fmt(p.vin)} V, ${t("dropout")} ${fmt(p.dropout)} V, ${t("dissipates")} ${fmt(p.dissipation_w)} W; ` + (p.loads || []).map(([n, i]) => `${esc(n)} ${fmt(i)} mA`).join(', ') : ''}</td></tr>`).join('')}</table>
     ${r.leds?.length ? `<h3>LEDs</h3><table><tr><th>LED</th><th>${t('resistor')}</th><th>${t('driven by')}</th><th>${t('current')}</th></tr>${r.leds.map((l) => `<tr><td>${esc(l.led)}</td><td>${esc(l.resistor)}</td><td>${esc(l.drive)}</td><td>${fmt(l.current_ma)} mA</td></tr>`).join('')}</table>` : ''}` : `<p class="muted">${t('No power data (fix the connectivity errors first).')}</p>`;
-  $('#pane-firmware').innerHTML = r.firmware ? `<h3>${t('Pins used by the firmware')}</h3><table><tr><th>${t('line')}</th><th>${t('call')}</th><th>${t('pin')}</th><th>${t('symbol')}</th></tr>${r.firmware.uses.map((u) => `<tr><td>${fmt(u.line)}</td><td><code>${esc(u.call)}</code></td><td>${esc(u.pin)}</td><td>${esc(u.symbol || '')}</td></tr>`).join('')}</table><p class="muted">${t('Wi-Fi in use:')} ${t(r.firmware.wifi ? 'yes' : 'no')} · ${t('ADC resolution set in code:')} ${esc(r.firmware.adc_resolution ?? t('default'))}</p>` : `<p class="muted">${t('The design has no firmware source.')}</p>`;
+  $('#firmware-uses').innerHTML = r.firmware ? `<h3>${t('Pins used by the firmware')}</h3><table><tr><th>${t('line')}</th><th>${t('call')}</th><th>${t('pin')}</th><th>${t('symbol')}</th></tr>${r.firmware.uses.map((u) => `<tr><td>${fmt(u.line)}</td><td><code>${esc(u.call)}</code></td><td>${esc(u.pin)}</td><td>${esc(u.symbol || '')}</td></tr>`).join('')}</table><p class="muted">${t('Wi-Fi in use:')} ${t(r.firmware.wifi ? 'yes' : 'no')} · ${t('ADC resolution set in code:')} ${esc(r.firmware.adc_resolution ?? t('default'))}</p>` : `<p class="muted">${t('The design has no firmware source.')}</p>`;
   const refs = new Set(checked.components.map((part) => String(part.ref)));
   for (const button of document.querySelectorAll('#pane-checks [data-where]')) {
     const where = button.dataset.where, ref = where.split('.')[0];
     const place = refs.has(ref) ? { ref } : checked.nets?.[where] ? { net: where } : null;
-    if (!place) { button.remove(); continue; }
-    button.addEventListener('click', () => components.show({ design: checked, ...place, back: () => { tab('checks'); button.focus(); } }));
+    if (place) button.addEventListener('click', () => components.show({ design: checked, ...place, back: () => { tab('checks'); button.focus(); } }));
+    else if (/^line \d|^\d+$/.test(where)) {
+      button.textContent = t('Show in the code');
+      button.addEventListener('click', () => { tab('firmware'); firmwareLine(Number(/\d+/.exec(where)[0])); });
+    } else button.remove();
   }
+}
+function firmwareLine(line) {
+  const field = $('#firmware-source'), lines = field.value.split('\n'), start = lines.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
+  field.focus();
+  field.setSelectionRange(start, start + (lines[line - 1] || '').length);
+  field.scrollTop = Math.max(0, (line - 4) * 17);
+}
+$('#btn-check').addEventListener('click', () => run(t('Check'), async () => {
+  clearTimeout(liveTimer); liveTurn++;
+  const checked = design();
+  showCheck(await api('/api/check', { design: checked }), checked);
   tab('checks');
 }));
+// The design is checked while it changes, in the checks tab and in one line under the buttons; only Check design keeps it.
+let liveTimer, liveTurn = 0;
+function live() {
+  clearTimeout(liveTimer);
+  const turn = ++liveTurn;
+  liveTimer = setTimeout(async () => {
+    let draft;
+    try { draft = design(); } catch { return; }
+    try {
+      const r = await api('/api/check', { design: draft, save: false });
+      if (turn !== liveTurn) return;
+      showCheck(r, draft);
+      const found = [r.errors && `${r.errors} ${t(r.errors === 1 ? 'error' : 'errors')}`, r.warnings && `${r.warnings} ${t(r.warnings === 1 ? 'warning' : 'warnings')}`].filter(Boolean).join(', ');
+      setStatus(found || t('No findings: wiring, limits and firmware agree.'), r.errors ? 'bad' : r.warnings ? 'warn' : 'ok');
+    } catch (error) {
+      if (turn === liveTurn) setStatus(error.message, 'bad');
+    }
+  }, 500);
+}
+// Change the design from the page: the JSON stays the single source.
+function amend(change) {
+  const draft = design();
+  change(draft);
+  $('#design').value = JSON.stringify(draft, null, 2);
+  markCustomDesign(); keepDraft(true); live();
+}
+$('#firmware-source').addEventListener('change', (event) => amend((draft) => { draft.firmware = { ...draft.firmware, source: event.target.value }; }));
+$('#board-size').addEventListener('change', (event) => {
+  amend((draft) => { draft.board = { ...draft.board, [event.target.name]: Number(event.target.value) || undefined }; });
+  if ([...$('#board-size').querySelectorAll('input')].every((field) => Number(field.value) > 0)) $('#btn-enclosure').click();
+});
+/** What the editor holds, in the fields of the other tabs. */
+function showFields() {
+  let draft;
+  try { draft = design(); } catch { return; }
+  if (document.activeElement !== $('#firmware-source')) $('#firmware-source').value = draft.firmware?.source || '';
+  for (const field of $('#board-size').querySelectorAll('input')) if (field !== document.activeElement) field.value = draft.board?.[field.name] ?? '';
+  const proposal = $('#design-proposal');
+  if (current?.kind === 'design') proposal.setAttribute('uri', current.uri); else proposal.removeAttribute('uri');
+}
+document.addEventListener('hoard-proposal-applied', () => { if (current?.kind === 'design') { const id = current.id; keepDraft(false); void openDesign(id); } });
 
 function chart(rows, acc, unit) {
   const cv = document.createElement('canvas'); cv.height = 300;
@@ -411,7 +487,7 @@ $('#btn-sensor').addEventListener('click', () => run(t('Sensor study'), async ()
 $('#btn-header').addEventListener('click', () => run(t('Firmware table'), async () => {
   const text = await api('/api/firmware/header', { design: design() }, true);
   const pane = $('#pane-firmware');
-  pane.querySelector('#generated-header')?.remove();
+  $('#generated-header')?.remove();
   pane.insertAdjacentHTML('beforeend', `<div id="generated-header"><h3>${t('Lookup table generated from the circuit')}</h3><div class="row" style="margin:0 0 8px"><button class="hoard-btn" id="dl-header">${t('Download sensor_table.h')}</button></div><pre></pre></div>`);
   pane.querySelector('pre:last-of-type').textContent = text;
   pane.querySelector('#dl-header').addEventListener('click', () => download('sensor_table.h', text));
@@ -421,13 +497,30 @@ $('#btn-header').addEventListener('click', () => run(t('Firmware table'), async 
 $('#btn-enclosure').addEventListener('click', () => run(t('Enclosure'), async () => {
   const r = await api('/api/enclosure', { design: design() });
   const box = JSON.stringify(r.enclosure, null, 2), lid = JSON.stringify(r.lid, null, 2);
-  $('#pane-enclosure').innerHTML = `<div class="stats"><div class="stat"><b>${r.outer_mm.map((v) => fmt(v)).join(' × ')} mm</b><span>${t('outside')}</span></div><div class="stat"><b>${r.inner_mm.map((v) => fmt(v)).join(' × ')} mm</b><span>${t('inside')}</span></div></div>
+  $('#enclosure-out').innerHTML = `<div class="stats"><div class="stat"><b>${r.outer_mm.map((v) => fmt(v)).join(' × ')} mm</b><span>${t('outside')}</span></div><div class="stat"><b>${r.inner_mm.map((v) => fmt(v)).join(' × ')} mm</b><span>${t('inside')}</span></div></div>
     <p class="muted">${said(r.note, r.note_es)}</p><div class="row"><button class="hoard-btn" id="dl-box">${t('Download enclosure spec')}</button><button class="hoard-btn" id="dl-lid">${t('Download lid spec')}</button></div><pre></pre>`;
+  $('#enclosure-out').prepend(boxDrawing(r));
   $('#pane-enclosure pre').textContent = box;
   $('#dl-box').addEventListener('click', () => download('enclosure.cad.json', box, 'application/json'));
   $('#dl-lid').addEventListener('click', () => download('lid.cad.json', lid, 'application/json'));
   tab('enclosure');
 }));
+
+// The box from above and from the side, to scale, with the board inside.
+function boxDrawing(r) {
+  const [w, d, h] = r.outer_mm, [iw, id] = r.inner_mm, board = design().board, scale = Math.min(520 / w, 230 / (d + h + 16));
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  const W = w * scale + 90, H = (d + h + 16) * scale + 40;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H); svg.setAttribute('class', 'box-drawing'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', t('Enclosure'));
+  const rect = (x, y, width, height, cls) => { const node = document.createElementNS(NS, 'rect'); for (const [k, v] of Object.entries({ x: x * scale + 4, y: y * scale + 20, width: width * scale, height: height * scale, class: cls })) node.setAttribute(k, v); svg.append(node); };
+  const label = (x, y, text, anchor = 'middle') => { const node = document.createElementNS(NS, 'text'); node.setAttribute('x', x); node.setAttribute('y', y); node.setAttribute('text-anchor', anchor); node.textContent = text; svg.append(node); };
+  const wall = (w - iw) / 2, floor = h - r.inner_mm[2];
+  rect(0, 0, w, d, 'shell'); rect(wall, wall, iw, id, 'room'); rect((w - board.width_mm) / 2, (d - board.depth_mm) / 2, board.width_mm, board.depth_mm, 'pcb');
+  rect(0, d + 16, w, h, 'shell'); rect(wall, d + 16, iw, h - floor, 'room'); rect((w - board.width_mm) / 2, d + 16 + h - floor - board.height_mm, board.width_mm, board.height_mm, 'pcb');
+  label(w * scale / 2 + 4, 13, `${fmt(w)} mm`); label(w * scale + 12, d * scale / 2 + 24, `${fmt(d)} mm`, 'start'); label(w * scale + 12, (d + 16 + h / 2) * scale + 24, `${fmt(h)} mm`, 'start');
+  return svg;
+}
+
 
 // A netlist let go anywhere on the page is imported with the supply written in the import card, if any.
 addEventListener('dragover', (event) => {
@@ -470,7 +563,7 @@ const DRAFT = 'shannon-draft';
 function keepDraft(edited) {
   const text = $('#design').value;
   try { sessionStorage.setItem(DRAFT, JSON.stringify({ text, current, edited })); } catch { /* the draft stays in the page */ }
-  showOrigin();
+  showOrigin(); showFields();
 }
 function showOrigin() {
   const line = $('#saved-as');
@@ -511,7 +604,7 @@ function restoreDraft() {
   $('#design').value = stored.text;
   current = stored.current || null;
   try { $('#design-name').value = JSON.parse(stored.text).name || ''; } catch { /* unfinished JSON */ }
-  showOrigin();
+  showOrigin(); showFields();
   return true;
 }
 async function saveDesign(asCopy = false) {
@@ -590,6 +683,7 @@ const components = setupComponents({ api, design, download, ensureSaved, fmt, ta
   $('#design').value = JSON.stringify(content, null, 2);
   markCustomDesign();
   keepDraft(true);
+  live();
 } });
 const library = setupLibrary({ api, design, openDesign, run, tab, workbenchUrl });
 

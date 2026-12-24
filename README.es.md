@@ -14,7 +14,7 @@ No es un editor de esquemas ni lanza KiCad: lee la exportación de netlist de Ki
 
 - **Editar desde el mapa de conexiones**: en la pestaña Componentes, al elegir una pieza se cambian su valor, su tolerancia y la red de cada patilla, y se añaden o se quitan piezas; el editor lo refleja. «Comprobar el diseño» lista los fallos, lleva a la pieza en el mapa y guarda la comprobación como registro.
 - **Preguntas desde otras apps**: `shannon_case_fits` mide el hueco de una caja (STL) y dice qué placas guardadas caben y con cuánta holgura; `shannon_firmware_fits` dice si un programa usa las patillas que están conectadas; `shannon_part_needed` dice qué diseños necesitan una pieza por su nombre («resistencia 10k 1 %»).
-- **Cambios propuestos**: un agente cambia un diseño con `shannon_edit_design`; en propuesta, cada valor, patilla o pieza se conserva o se descarta por separado en el Hub, en «Cambios propuestos», y cada cambio deja su revisión.
+- **Cambios propuestos**: un agente cambia un diseño con `shannon_edit_design`; en propuesta, cada valor, patilla o pieza se conserva o se descarta por separado debajo del diseño que toca o en el Hub, y cada cambio deja su revisión.
 - **Cosas de la familia**: diseños y comprobaciones se ven con Espacio (el mapa dibujado), se llevan a otras apps y salen como CSV, SVG, JSON o informe en Markdown.
 
 - **Objeto de diseño** (JSON): componentes (resistencia, condensador, termistor NTC, LED, conector, fuente, regulador, placa con microcontrolador, genérico), redes como listas `REF.PIN`, cadena de sensor (elemento, variable, rango, precisión objetivo, pin ADC), firmware y tamaño de placa. Los valores admiten `10k`, `4k7`, `100n`. Los que faltan (termistor sin beta, resistencia sin valor, fuente sin tensión) vuelven como preguntas.
@@ -61,7 +61,7 @@ python3 -m venv .venv
 .venv/bin/python -m shannon   # http://127.0.0.1:5245
 ```
 
-La interfaz web está en español y en inglés, según el navegador o `?lang=`. En **Nuevo** hay un diseño vacío, el ejemplo resuelto y la importación de KiCad; un archivo `.net` también se puede soltar en la página. **Sensor** y **Caja** se calculan al abrirlas, **Firmware** genera `sensor_table.h`, **JSON** enseña el diseño entero y **Registros** guarda las comprobaciones.
+La interfaz web está en español y en inglés, según el navegador. Se elige un ejemplo o un diseño vacío, se edita el diseño en JSON o se importa un archivo `.net`, y se lanza una comprobación o un estudio del sensor; la cuenta de errores y avisos sigue cada cambio. **Firmware** tiene el código del diseño, los pines que usa y `sensor_table.h`, y una incidencia del firmware lleva a su línea. **Caja** tiene el tamaño de la placa, el dibujo de la caja, `enclosure.cad.json` y `lid.cad.json`. **Sensor** admite lecturas de prueba y **Registros** abre los informes guardados.
 
 Usa `python -m shannon --port PORT` para cambiar el puerto local. Define `SHANNON_DATA` para usar un mismo directorio de datos personalizado en HTTP y MCP. El directorio predeterminado es `data/` junto al paquete, con los informes en `records/`.
 

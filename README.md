@@ -14,7 +14,7 @@ It is not a schematic editor and does not launch KiCad: it reads KiCad's netlist
 
 - **Edit from the wiring map**: in the Components tab, pick a part to change its value, its tolerance and the net of each pin, or add and remove parts; the editor follows. Check lists the findings, takes you to the part on the map and keeps the check as a record.
 - **Questions from other apps**: `shannon_case_fits` measures the room in a case (STL) and says which saved boards fit and with how much to spare; `shannon_firmware_fits` says whether a sketch uses the pins that are wired; `shannon_part_needed` says which designs need a part by its name ("resistor 10k 1%").
-- **Proposed changes**: an agent changes a design with `shannon_edit_design`; in a proposal, each value, pin or part is kept or discarded on its own in the Hub, under “Proposed changes”, and each change leaves its revision.
+- **Proposed changes**: an agent changes a design with `shannon_edit_design`; in a proposal, each value, pin or part is kept or discarded on its own under the design it touches, or in the Hub, and each change leaves its revision.
 - **Things of the family**: Space looks at designs and checks (the map, drawn), they can be taken to other apps, and they export as CSV, SVG, JSON or a Markdown report.
 
 - **Design object** (JSON): components (resistor, capacitor, NTC thermistor, LED, connector, supply, regulator, microcontroller board, generic), nets as `REF.PIN` lists, the sensor chain (element, variable, range, accuracy target, ADC pin), firmware source and board size. Values accept `10k`, `4k7`, `100n`. Missing values (a thermistor without beta, a resistor without value, a supply without voltage) come back as questions.
@@ -61,7 +61,7 @@ python3 -m venv .venv
 .venv/bin/python -m shannon   # http://127.0.0.1:5245
 ```
 
-The web workbench is in English. Choose an example, edit the JSON design or import a `.net` file, then run a check or sensor study. Use the Sensor tab to enter test readings, the Firmware and Enclosure tabs to download `sensor_table.h`, `enclosure.cad.json` and `lid.cad.json`, and the Records tab to open saved reports.
+The web workbench is in English and Spanish, following the browser. Choose an example or an empty design, edit the JSON design or import a `.net` file, and run a check or sensor study; once a design has been checked, the count of errors and warnings follows each change. The Firmware tab holds the code of the design, the pins it uses and `sensor_table.h`, and a firmware finding leads to its line. The Enclosure tab holds the size of the board, the drawing of the box and `enclosure.cad.json` and `lid.cad.json`. The Sensor tab takes test readings, and the Records tab opens saved reports.
 
 Use `python -m shannon --port PORT` to change the loopback port. Set `SHANNON_DATA` to give HTTP and MCP the same custom data directory. The default is `data/` beside the package, with reports under `records/`.
 
